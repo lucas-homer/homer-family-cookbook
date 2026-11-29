@@ -58,6 +58,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "ios:device": "expo run:ios --device",
+    "ios:prebuild": "expo prebuild --clean --platform ios",
     "build:ios:local": "eas build --platform ios --profile production --local",
     "web": "expo start --web",
     "storybook": "storybook dev -p 6006",

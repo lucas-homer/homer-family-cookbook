@@ -88,7 +88,7 @@ so we use `.shared`. Don't switch back unless that name shows up under team
 WH946W7Z59 in the developer portal.
 
 The first build after a new target or capability needs automatic signing to
-make profiles, and `expo run:ios` can't do that. Build once from Xcode: open
+make profiles, and `expo run:ios` can't do that. After `pnpm ios:prebuild`, build once from Xcode: open
 `ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. After that,
 `pnpm ios:device` works.
 
