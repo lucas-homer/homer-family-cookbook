@@ -79,14 +79,14 @@ in `app.json`, so `expo prebuild --clean` keeps it).
 | What | Identifier |
 | --- | --- |
 | App | `com.homerfamilycookbook.app` |
-| Widget extension (Live Activities) | `com.homerfamilycookbook.app.widgets` |
+| Widget extension (Live Activities) | `com.homerfamilycookbook.app.liveactivities` |
 | App Group (shared by the app and the widget) | `group.com.homerfamilycookbook.shared` |
 
 The App Group is **not** `group.com.homerfamilycookbook.app`. That name was
 registered by mistake to another team (most likely Lucas's free Personal Team,
 in Nov 2026, when a prebuild lost the team setting and Xcode signed with the
 Personal Team). App Group names are global and can't be moved between teams,
-so we use `.shared`. Don't switch back unless that name shows up under team
+so we use `.shared`. The same happened to the widget id `com.homerfamilycookbook.app.widgets`, so the extension is `.liveactivities`. Don't switch back unless that name shows up under team
 WH946W7Z59 in the developer portal.
 
 The first build after a new target or capability needs automatic signing to
