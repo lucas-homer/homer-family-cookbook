@@ -43,3 +43,6 @@ yarn-error.*
 # Storybook
 storybook-static/
 *storybook.log
+
+# xcodebuild derived data (-derivedDataPath build)
+/build

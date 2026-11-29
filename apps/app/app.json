@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Family Cookbook",
+    "name": "Homer Cookbook",
     "slug": "homer-family-cookbook",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,6 +14,7 @@
         "tinted": "./assets/icon-tinted.png"
       },
       "bundleIdentifier": "com.homerfamilycookbook.app",
+      "appleTeamId": "WH946W7Z59",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -53,7 +54,14 @@
           "microphonePermission": "Record sound with videos for your recipes."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.homerfamilycookbook.app.liveactivities",
+          "groupIdentifier": "group.com.homerfamilycookbook.shared"
+        }
+      ]
     ],
     "extra": {
       "apiUrl": "https://homerfamilycookbook.com",

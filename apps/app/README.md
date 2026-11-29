@@ -1,4 +1,4 @@
-# Family Cookbook app (iOS, iPadOS, web)
+# Homer Cookbook app (iOS, iPadOS, web)
 
 Expo app for the new Homer Family Cookbook. It talks to the Worker API in the
 repo root; nothing here imports from the site or from `legacy/`.
@@ -51,31 +51,72 @@ Without `EXPO_PUBLIC_API_URL` the app uses `extra.apiUrl` in `app.json`
 
 ## Development build on your iPhone
 
-Expo Go can't run native features (AlarmKit timers, Live Activities, the
-time-sensitive notification entitlement), so those need a development build:
-the app with `expo-dev-client`, installed on registered devices.
+Local builds on the Mac, no EAS credits. These are the only steps; use them
+as written.
 
 ```bash
+cd ~/dev/homer-family-cookbook
+git fetch origin
+git checkout <branch>         # the PR's branch, or main
+git pull
+pnpm install
 cd apps/app
-pnpm dlx eas-cli@latest login          # the Expo account that owns the app
-pnpm dlx eas-cli@latest init           # once: links the project, adds extra.eas.projectId to app.json
-pnpm dlx eas-cli@latest device:create  # once per iPhone or iPad: open the link on the device
-pnpm dlx eas-cli@latest build --profile development --platform ios
+pnpm ios:prebuild             # only when native setup changed: plugins, app.json ios/plugins, identifiers
+pnpm ios:device               # build and install on the plugged-in iPhone
 ```
 
-EAS signs in to the Apple account and makes the certificate and provisioning
-profile. When the build finishes, open its link on the phone to install, turn
-on Settings › Privacy & Security › Developer Mode, then run `pnpm expo start`
-and open the project from the app. The `development` profile talks to the
-live site; `development-local` points at `http://localhost:5173`.
+After `pnpm ios:prebuild` adds a new target or capability, the first build has
+to come from Xcode so automatic signing can make profiles: `open
+ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. Then go back to
+`pnpm ios:device`. JavaScript-only changes reload in the running app without a
+rebuild. Use pnpm for everything here, never npx, npm or yarn.
+
+## Signing and identifiers
+
+Everything is signed by the paid Apple team **WH946W7Z59** (`ios.appleTeamId`
+in `app.json`, so `expo prebuild --clean` keeps it).
+
+| What | Identifier |
+| --- | --- |
+| App | `com.homerfamilycookbook.app` |
+| Widget extension (Live Activities) | `com.homerfamilycookbook.app.liveactivities` |
+| App Group (shared by the app and the widget) | `group.com.homerfamilycookbook.shared` |
+
+The App Group is **not** `group.com.homerfamilycookbook.app`. That name was
+registered by mistake to another team (most likely Lucas's free Personal Team,
+in Nov 2026, when a prebuild lost the team setting and Xcode signed with the
+Personal Team). App Group names are global and can't be moved between teams,
+so we use `.shared`. The same happened to the widget id `com.homerfamilycookbook.app.widgets`, so the extension is `.liveactivities`. Don't switch back unless that name shows up under team
+WH946W7Z59 in the developer portal.
+
+The first build after a new target or capability needs automatic signing to
+make profiles, which `expo run:ios` can't do (see the build steps above).
 
 ## TestFlight
 
-Builds go through EAS (`eas.json`). One-time setup by the Apple account owner:
-create the app in App Store Connect (bundle id `com.homerfamilycookbook.app`),
-add an App Store Connect API key to the Expo account, then:
+Beta and release builds run on EAS from the "App release" GitHub workflow
+(`.github/workflows/app-release.yml`), never on merge. Each build spends a free
+EAS credit.
+
+Done once already (Nov 2026): the app exists in App Store Connect, and the Expo
+account has the distribution certificate and an App Store Connect API key.
+
+### Signing credentials after a new target
+
+The release build can't answer prompts, so EAS needs a provisioning profile for
+every target before it runs. After adding a target (like the Live Activity
+extension `com.homerfamilycookbook.app.liveactivities`), run this once on the
+Mac and sign in with the Apple account on team WH946W7Z59 when asked:
 
 ```bash
-pnpm dlx eas-cli build --platform ios --profile preview
-pnpm dlx eas-cli submit --platform ios --profile preview --latest
+cd ~/dev/homer-family-cookbook/apps/app
+pnpm dlx eas-cli credentials --platform ios
 ```
+
+1. Build profile: `production`.
+2. Choose "Build Credentials: Manage everything needed to build your project".
+3. Choose "All: Set up all the required credentials to build your project".
+4. Say yes to reusing the existing distribution certificate, and yes to
+   generating new provisioning profiles for both targets.
+
+`preview` builds use the same App Store profiles, so one run covers both.
