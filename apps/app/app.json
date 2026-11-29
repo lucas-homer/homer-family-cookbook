@@ -9,6 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.homerfamilycookbook.app",
+      "appleTeamId": "WH946W7Z59",
       "config": {
         "usesNonExemptEncryption": false
       },
