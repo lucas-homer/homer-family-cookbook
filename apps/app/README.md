@@ -1,4 +1,4 @@
-# Family Cookbook app (iOS, iPadOS, web)
+# Homer Cookbook app (iOS, iPadOS, web)
 
 Expo app for the new Homer Family Cookbook. It talks to the Worker API in the
 repo root; nothing here imports from the site or from `legacy/`.
@@ -68,6 +68,29 @@ profile. When the build finishes, open its link on the phone to install, turn
 on Settings › Privacy & Security › Developer Mode, then run `pnpm expo start`
 and open the project from the app. The `development` profile talks to the
 live site; `development-local` points at `http://localhost:5173`.
+
+## Signing and identifiers
+
+Everything is signed by the paid Apple team **WH946W7Z59** (`ios.appleTeamId`
+in `app.json`, so `expo prebuild --clean` keeps it).
+
+| What | Identifier |
+| --- | --- |
+| App | `com.homerfamilycookbook.app` |
+| Widget extension (Live Activities) | `com.homerfamilycookbook.app.widgets` |
+| App Group (shared by the app and the widget) | `group.com.homerfamilycookbook.shared` |
+
+The App Group is **not** `group.com.homerfamilycookbook.app`. That name was
+registered by mistake to another team (most likely Lucas's free Personal Team,
+in Nov 2026, when a prebuild lost the team setting and Xcode signed with the
+Personal Team). App Group names are global and can't be moved between teams,
+so we use `.shared`. Don't switch back unless that name shows up under team
+WH946W7Z59 in the developer portal.
+
+The first build after a new target or capability needs automatic signing to
+make profiles, and `expo run:ios` can't do that. Build once from Xcode: open
+`ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. After that,
+`pnpm ios:device` works.
 
 ## TestFlight
 
