@@ -11,6 +11,19 @@ appId: ${APP_ID}
 - tapOn:
     text: "Sign in"
     below: "Password"
+# iOS offers to save the password after signing in. On iPhone Maestro sees
+# the sheet's "Not Now"; on iPad it can't see the sheet at all, so tap where
+# "Not Now" sits. Both are skipped when no sheet shows.
+- tapOn:
+    text: "Not Now"
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Account"
+    commands:
+      - tapOn:
+          point: "45%,60%"
+          optional: true
 - extendedWaitUntil:
     visible: "Account"
     timeout: 15000
