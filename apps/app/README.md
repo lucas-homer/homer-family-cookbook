@@ -94,11 +94,29 @@ make profiles, which `expo run:ios` can't do (see the build steps above).
 
 ## TestFlight
 
-Builds go through EAS (`eas.json`). One-time setup by the Apple account owner:
-create the app in App Store Connect (bundle id `com.homerfamilycookbook.app`),
-add an App Store Connect API key to the Expo account, then:
+Beta and release builds run on EAS from the "App release" GitHub workflow
+(`.github/workflows/app-release.yml`), never on merge. Each build spends a free
+EAS credit.
+
+Done once already (Nov 2026): the app exists in App Store Connect, and the Expo
+account has the distribution certificate and an App Store Connect API key.
+
+### Signing credentials after a new target
+
+The release build can't answer prompts, so EAS needs a provisioning profile for
+every target before it runs. After adding a target (like the Live Activity
+extension `com.homerfamilycookbook.app.liveactivities`), run this once on the
+Mac and sign in with the Apple account on team WH946W7Z59 when asked:
 
 ```bash
-pnpm dlx eas-cli build --platform ios --profile preview
-pnpm dlx eas-cli submit --platform ios --profile preview --latest
+cd ~/dev/homer-family-cookbook/apps/app
+pnpm dlx eas-cli credentials --platform ios
 ```
+
+1. Build profile: `production`.
+2. Choose "Build Credentials: Manage everything needed to build your project".
+3. Choose "All: Set up all the required credentials to build your project".
+4. Say yes to reusing the existing distribution certificate, and yes to
+   generating new provisioning profiles for both targets.
+
+`preview` builds use the same App Store profiles, so one run covers both.
