@@ -51,23 +51,25 @@ Without `EXPO_PUBLIC_API_URL` the app uses `extra.apiUrl` in `app.json`
 
 ## Development build on your iPhone
 
-Expo Go can't run native features (AlarmKit timers, Live Activities, the
-time-sensitive notification entitlement), so those need a development build:
-the app with `expo-dev-client`, installed on registered devices.
+Local builds on the Mac, no EAS credits. These are the only steps; use them
+as written.
 
 ```bash
+cd ~/dev/homer-family-cookbook
+git fetch origin
+git checkout <branch>         # the PR's branch, or main
+git pull
+pnpm install
 cd apps/app
-pnpm dlx eas-cli@latest login          # the Expo account that owns the app
-pnpm dlx eas-cli@latest init           # once: links the project, adds extra.eas.projectId to app.json
-pnpm dlx eas-cli@latest device:create  # once per iPhone or iPad: open the link on the device
-pnpm dlx eas-cli@latest build --profile development --platform ios
+pnpm ios:prebuild             # only when native setup changed: plugins, app.json ios/plugins, identifiers
+pnpm ios:device               # build and install on the plugged-in iPhone
 ```
 
-EAS signs in to the Apple account and makes the certificate and provisioning
-profile. When the build finishes, open its link on the phone to install, turn
-on Settings › Privacy & Security › Developer Mode, then run `pnpm expo start`
-and open the project from the app. The `development` profile talks to the
-live site; `development-local` points at `http://localhost:5173`.
+After `pnpm ios:prebuild` adds a new target or capability, the first build has
+to come from Xcode so automatic signing can make profiles: `open
+ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. Then go back to
+`pnpm ios:device`. JavaScript-only changes reload in the running app without a
+rebuild. Use pnpm for everything here, never npx, npm or yarn.
 
 ## Signing and identifiers
 
@@ -88,9 +90,7 @@ so we use `.shared`. Don't switch back unless that name shows up under team
 WH946W7Z59 in the developer portal.
 
 The first build after a new target or capability needs automatic signing to
-make profiles, and `expo run:ios` can't do that. After `pnpm ios:prebuild`, build once from Xcode: open
-`ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. After that,
-`pnpm ios:device` works.
+make profiles, which `expo run:ios` can't do (see the build steps above).
 
 ## TestFlight
 
