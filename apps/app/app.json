@@ -54,7 +54,7 @@
         "expo-widgets",
         {
           "bundleIdentifier": "com.homerfamilycookbook.app.widgets",
-          "groupIdentifier": "group.com.homerfamilycookbook.homercookbook"
+          "groupIdentifier": "group.com.homerfamilycookbook.shared"
         }
       ]
     ],
