@@ -141,6 +141,8 @@ export const api = {
     request<{ token: string; expiresAt: string; user: User }>("auth/join", { method: "POST", body }),
   requestPasswordReset: (email: string) => request<{ ok: true }>("auth/password-reset", { method: "POST", body: { email } }),
   me: (token: string) => request<{ user: User }>("me", { token }),
+  /** Deletes the signed-in account (needs the password again). */
+  deleteAccount: (token: string, password: string) => request<void>("me", { method: "DELETE", token, body: { password } }),
   library: () => request<{ recipes: LibraryRecipe[] }>("recipes"),
   recipe: (id: string, token: string | null) => request<RecipeResponse>(`recipes/${encodeURIComponent(id)}`, { token }),
   tags: () => request<{ tags: (ApiTag & { recipeCount: number })[] }>("tags"),

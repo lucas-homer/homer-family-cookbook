@@ -8,6 +8,7 @@ import type { SessionUser } from "../auth/current-user";
 import { requestPasswordReset } from "../auth/password-reset";
 import { limitLoginAttempts, limitResetRequests } from "../auth/rate-limit";
 import { sendEmail } from "../email";
+import { deleteAccount } from "../account";
 import { createSession, deleteSession, validateSession } from "../auth/session";
 import { readCategories, readCategory } from "../categories/read";
 import { type AppError, Unauthenticated } from "../errors";
@@ -156,6 +157,18 @@ const routes: ReadonlyArray<{
       }),
   },
   { method: "GET", pattern: /^me$/, run: (request) => Effect.map(requireUser(request), (user) => json({ user })) },
+  {
+    // Delete your own account (App Store requirement). Needs the password again.
+    method: "DELETE",
+    pattern: /^me$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        yield* deleteAccount(user, body);
+        return new Response(null, { status: 204 });
+      }),
+  },
   { method: "GET", pattern: /^recipes$/, run: () => Effect.map(listLibrary, (recipes) => json({ recipes })) },
   {
     method: "GET",
