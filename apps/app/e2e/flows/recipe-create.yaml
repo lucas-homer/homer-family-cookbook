@@ -20,7 +20,7 @@ name: Recipe create, edit, delete
     id: "Title"
 - inputText: "E2E Spoon Bread"
 - tapOn: "Add tags"
-- tapOn: "Breads"
+- tapOn: "Breads, .*"
 - tapOn: "Done"
 - tapOn:
     id: "Makes"
@@ -42,7 +42,7 @@ name: Recipe create, edit, delete
 - inputText: "Whisk everything together."
 - tapOn: "Add step"
 - inputText: "Bake 30 minutes."
-- assertVisible: "30 min"
+- assertVisible: "Remove 30 min timer from step 2"
 - takeScreenshot: recipe-new-steps
 - tapOn: "Save"
 - extendedWaitUntil:
@@ -69,9 +69,8 @@ name: Recipe create, edit, delete
     visible: "Delete recipe"
     timeout: 15000
 - tapOn: "Delete recipe"
-- tapOn:
-    text: "Delete"
-    index: 1
+# The alert's button (the form's own button reads "Delete recipe").
+- tapOn: "Delete"
 - extendedWaitUntil:
     visible: "Library"
     timeout: 15000

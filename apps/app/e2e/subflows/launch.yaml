@@ -1,9 +1,13 @@
 # Fresh launch of the dev build, pointed at Metro. Run by every flow first.
 appId: ${APP_ID}
 ---
+# The dev client's floating tools button sits on top of the header's right
+# button (Library's "New recipe"); this launch argument turns it off.
 - launchApp:
     clearState: true
     clearKeychain: true
+    arguments:
+      EXDevMenuShowFloatingActionButton: "NO"
 - openLink: ${DEV_URL}
 # iOS asks before a custom-scheme link opens the app.
 - runFlow:
