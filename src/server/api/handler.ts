@@ -346,12 +346,15 @@ export const handleApiRequest = (request: Request): Effect.Effect<Response, neve
     return Effect.succeed(new Response(JSON.stringify({ error: "MethodNotAllowed" }), { status: 405, headers: { Allow: allow, "Content-Type": "application/json" } }));
   }
   const params = (route.pattern.exec(path) ?? []).slice(1).map((p) => decodeURIComponent(p));
+  const started = Date.now();
   return route.run(request, url, params).pipe(
     Effect.catch((error) => Effect.succeed(errorResponse(error))),
     Effect.catchCause((cause) => {
       console.error("API defect", Cause.pretty(cause));
       return Effect.succeed(json({ error: "ServerError" }, 500));
     }),
+    // One line per request (no bodies or tokens), to see what the app did.
+    Effect.tap((res) => Effect.sync(() => console.log(`api ${request.method} /${path} ${res.status} ${Date.now() - started}ms`))),
   );
 };
 
