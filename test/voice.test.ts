@@ -107,6 +107,18 @@ describe("talk it through", () => {
     expect(fixed.form.ingredients).toEqual([{ qty: "2 cups", item: "bread flour" }]);
   });
 
+  it("never lets a shorter list wipe rows unless the cook asked to remove", () => {
+    const form = { ...blank, ingredients: [{ qty: "1", item: "onion" }, { qty: "2", item: "carrots" }] };
+    expect(cleanAnswer({ form: { ingredients: [] } }, { section: "ingredients", form, phrase: "diced" }, []).form.ingredients).toEqual(form.ingredients);
+    expect(cleanAnswer({ form: { ingredients: [{ qty: "1", item: "onion" }] } }, { section: "ingredients", form, phrase: "take out the carrots" }, []).form.ingredients).toEqual([
+      { qty: "1", item: "onion" },
+    ]);
+    expect(cleanAnswer({ form: { ingredients: [{ qty: "1", item: "onion" }, { qty: "2", item: "carrots, diced" }] } }, { section: "ingredients", form, phrase: "diced" }, []).form.ingredients[1]).toEqual({
+      qty: "2",
+      item: "carrots, diced",
+    });
+  });
+
   it("adds and removes tags without dropping the others", () => {
     const tags = [{ name: "Breads" }, { name: "Christmas" }, { name: "Desserts" }];
     const sent = { section: "basics" as const, form: { ...blank, tags: ["Desserts", "Christmas"] } };

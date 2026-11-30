@@ -83,7 +83,7 @@ Rules:
 - Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says the tag's name or a clear synonym (never guess a Holiday, Ingredient or person tag from the title).
 - Tag corrections: "not Desserts, Breads" or "take off Christmas" → tagsRemove the wrong one, tagsAdd the right one. "Remove all the tags" → tagsRemove every current tag.
 - Lists grow: put new rows in "ingredientsAdd" / "stepsAdd" (only the new rows) and the app adds them to the end. Send the whole "ingredients" or "steps" list only to change or remove rows already there.
-- Ingredients: rows of {qty, item}. qty is every amount the cook said, written short: "2 cups", "1 tbsp", "1 ½ cups", "¾ cup", "3 lb", "2 to 3", "1 (14-ounce) can", "" only when no amount was said (e.g. salt and pepper). Never drop or round an amount. item is the ingredient with its prep words, as said: "cold butter, cubed", "large eggs, beaten". One ingredient per row; split lists.
+- Ingredients: rows of {qty, item}. qty is every amount the cook said, written short: "2 cups", "1 tbsp", "1 ½ cups", "¾ cup", "3 lb", "2 to 3", "1 (14-ounce) can", "1 large or 2 small" (alternatives stay in one row), "" only when no amount was said (e.g. salt and pepper). Never drop or round an amount. item is the ingredient with its prep words, as said: "cold butter, cubed", "large eggs, beaten". One ingredient per row; split lists.
 - Speech arrives in pieces, so a phrase may finish the last row: if the last ingredient has an amount but no item, or the phrase starts mid-ingredient ("of flour", "chopped"), complete that row (send the whole list) instead of adding a new one.
 - Steps: rows of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Keep times in text as said, ranges too ("bake 20 to 25 minutes"). Oven temps as "450°F".
 - Corrections ("actually", "wait, no", "make that", "scratch that") change the earlier value instead of adding a new one.
@@ -111,9 +111,14 @@ New phrase the cook just said:
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : v == null ? "" : String(v).slice(0, max));
 
 /** The model's answer, made safe: only known tags, sane timers, known sections. Falls back to the form as sent. */
-export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form: VoiceForm }, tags: ReadonlyArray<{ name: string }>): VoiceResult {
+export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form: VoiceForm; phrase?: string }, tags: ReadonlyArray<{ name: string }>): VoiceResult {
   const a = (answer ?? {}) as Record<string, unknown>;
   const f = (a.form ?? {}) as Record<string, unknown>;
+  // A whole list that comes back shorter loses rows. Take it only when the
+  // cook asked to remove something; otherwise keep the rows as they were (a
+  // model once answered [] to "diced" and wiped every ingredient).
+  const removing = /\b(remove|delete|take (it |that |them )?(out|off)|scratch|get rid|drop|clear|no more|leave out|without)\b/i.test(sent.phrase ?? "");
+  const keepRows = <T,>(next: T[], given: boolean, old: readonly T[]): readonly T[] => (!given ? old : next.length < old.length && !removing ? old : next);
   const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.name]));
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, MAX_ROWS) : []);
   const pickedTags = [...new Set(list(f.tags).map((t) => byName.get(str(t, 100).toLowerCase())).filter((t): t is string => !!t))];
@@ -140,14 +145,14 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
         list(v)
           .map((r) => ({ qty: str((r as Record<string, unknown>)?.qty, 100), item: str((r as Record<string, unknown>)?.item, 200) }))
           .filter((r) => r.item || r.qty);
-      return [...("ingredients" in f ? rows(f.ingredients) : sent.form.ingredients), ...rows(f.ingredientsAdd)].slice(0, MAX_ROWS);
+      return [...keepRows(rows(f.ingredients), "ingredients" in f, sent.form.ingredients), ...rows(f.ingredientsAdd)].slice(0, MAX_ROWS);
     })(),
     steps: (() => {
       const rows = (v: unknown) =>
         list(v)
           .map((r) => ({ text: str((r as Record<string, unknown>)?.text, 2_000), timerMinutes: minutes((r as Record<string, unknown>)?.timerMinutes) }))
           .filter((r) => r.text);
-      return [...("steps" in f ? rows(f.steps) : sent.form.steps), ...rows(f.stepsAdd)].slice(0, MAX_ROWS);
+      return [...keepRows(rows(f.steps), "steps" in f, sent.form.steps), ...rows(f.stepsAdd)].slice(0, MAX_ROWS);
     })(),
   };
   const section = a.section === "basics" || a.section === "ingredients" || a.section === "steps" ? a.section : sent.section;
