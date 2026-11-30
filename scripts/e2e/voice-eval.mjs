@@ -66,6 +66,14 @@ const SCRIPTS = {
     "oh, add the zest of one lemon",
     "done",
   ],
+  tags: [
+    "Aunt Carol's cranberry bread",
+    "it's a bread and a dessert, we make it for Christmas and Thanksgiving",
+    "actually not a dessert, take that off",
+    "it was in the newspaper back in the eighties, she cut it out and kept it in her recipe box",
+    "and she always doubled it for the church bake sale",
+    "done",
+  ],
 };
 
 const password = execFileSync("security", ["find-generic-password", "-s", "hfc-e2e-local", "-a", EMAIL, "-w"], { encoding: "utf8" }).trim();

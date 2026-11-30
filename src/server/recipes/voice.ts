@@ -47,7 +47,8 @@ const ANSWER_SCHEMA = {
       type: "object",
       properties: {
         title: { type: "string" },
-        tags: { type: "array", items: { type: "string" } },
+        tagsAdd: { type: "array", items: { type: "string" } },
+        tagsRemove: { type: "array", items: { type: "string" } },
         makes: { type: "string" },
         story: { type: "string" },
         storyAdd: { type: "string" },
@@ -73,10 +74,12 @@ export function voicePrompt(input: { phrase: string; section: VoiceSection; form
 Rules:
 - Apply the phrase to the form. Keep everything already there unless the phrase changes or removes it.
 - In "form", return only the fields this phrase changes, each in full (a changed list comes back whole, every row). Leave out fields that stay the same: {} when nothing changed.
-- Basics: title (Title Case), tags (only names from the lists below, spelled exactly), makes (servings or count as short text, e.g. "16" or "6 to 8 servings"), story (the cook's words about where the recipe came from or who made it, lightly cleaned of ums, first person kept, never summarized).
+- Basics: title (Title Case), tags (only names from the lists below, spelled exactly; see Tags), makes (servings or count as short text, e.g. "16" or "6 to 8 servings"), story (the cook's words about where the recipe came from or who made it, lightly cleaned of ums, first person kept, never summarized).
 - Story grows: put new story sentences in "storyAdd" (just the new words) and the app adds them to the end. In Basics, a sentence that isn't a title, tag or amount is more story. Use "story" (the whole new text) only when the cook corrects or removes what's there.
 - The phrase comes from speech recognition and can mishear words. Fix a word that is clearly misheard for a cooking context ("lagoons" → "legumes", "time" → "thyme"), and leave anything you're unsure of as heard.
+- Tags: never send the tag list. Send "tagsAdd" (tags to add) and "tagsRemove" (tags to take off); the app keeps every other tag. A recipe can have many tags: add every tag the cook names, several at once if they say several.
 - Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says the tag's name or a clear synonym (never guess a Holiday, Ingredient or person tag from the title).
+- Tag corrections: "not Desserts, Breads" or "take off Christmas" → tagsRemove the wrong one, tagsAdd the right one. "Remove all the tags" → tagsRemove every current tag.
 - Ingredients: list of {qty, item}. Normalize amounts: "2 cups", "1 tbsp", "¾ cup", "3 lb", "" when none (e.g. salt and pepper). One ingredient per entry; split lists. item is short text like "cold butter, cubed".
 - Steps: list of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Keep times in text as said, ranges too ("bake 20 to 25 minutes"). Oven temps as "450°F".
 - Corrections ("actually", "wait, no", "make that", "scratch that") change the earlier value instead of adding a new one.
@@ -116,7 +119,12 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
   };
   const form: VoiceForm = {
     title: "title" in f ? str(f.title, 200) : sent.form.title,
-    tags: "tags" in f ? pickedTags : sent.form.tags,
+    tags: (() => {
+      const pick = (v: unknown) => list(v).map((t) => byName.get(str(t, 100).toLowerCase())).filter((t): t is string => !!t);
+      const remove = new Set(pick(f.tagsRemove).map((t) => t.toLowerCase()));
+      const base = "tags" in f ? pickedTags : sent.form.tags;
+      return [...new Set([...base.filter((t) => !remove.has(t.toLowerCase())), ...pick(f.tagsAdd)])];
+    })(),
     makes: "makes" in f ? str(f.makes, 100) : sent.form.makes,
     story: (() => {
       const base = "story" in f ? str(f.story, 10_000) : sent.form.story;

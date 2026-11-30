@@ -98,6 +98,14 @@ describe("talk it through", () => {
     expect(out.form).toEqual({ ...sent.form, ingredients: [{ qty: "1 cup", item: "flour" }, { qty: "2", item: "eggs" }] });
   });
 
+  it("adds and removes tags without dropping the others", () => {
+    const tags = [{ name: "Breads" }, { name: "Christmas" }, { name: "Desserts" }];
+    const sent = { section: "basics" as const, form: { ...blank, tags: ["Desserts", "Christmas"] } };
+    expect(cleanAnswer({ form: { tagsAdd: ["breads"], tagsRemove: ["Desserts"] } }, sent, tags).form.tags).toEqual(["Christmas", "Breads"]);
+    expect(cleanAnswer({ form: { tagsAdd: ["Christmas", "Nope"] } }, sent, tags).form.tags).toEqual(["Desserts", "Christmas"]);
+    expect(cleanAnswer({ form: {} }, sent, tags).form.tags).toEqual(["Desserts", "Christmas"]);
+  });
+
   it("adds storyAdd to the end of the story", () => {
     const sent = { section: "basics" as const, form: { ...blank, story: "Grandma made these." } };
     expect(cleanAnswer({ form: { storyAdd: "Every Sunday." }, section: "basics" }, sent, []).form.story).toBe("Grandma made these. Every Sunday.");
