@@ -1,7 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
-import { createInviteFn, listInvitesFn, revokeInviteFn } from "~/server/auth/functions";
+import { createInviteFn, listInvitesFn, revokeInviteFn, sendInvitesFn } from "~/server/auth/functions";
+import type { InviteSendResult } from "~/server/auth/invite-emails";
 import type { InviteStatus, InviteSummary, Role } from "~/server/auth/invites";
 
 const DEFAULT_DAYS = 14;
@@ -22,12 +23,180 @@ function InvitesPage() {
     <section className="mx-auto max-w-4xl px-4 py-8 md:px-8">
       <h3 className="mb-8 text-3xl font-bold">Invites</h3>
       <p className="mb-8 max-w-prose text-zinc-700">
-        Signing up needs an invite. Create one, then send the link to the person yourself (by text or email). The link
-        works once and is only shown here right after you create it.
+        Signing up needs an invite. Enter the email addresses of the people to invite and the site emails each person
+        their own link. Each link works once, only for that address, and opens the app if they have it.
       </p>
-      <CreateInvite />
+      <EmailInvites />
+      <details className="mb-12">
+        <summary className="cursor-pointer font-semibold text-teal-800">Or make a link to share yourself</summary>
+        <p className="mb-4 mt-2 max-w-prose text-zinc-700">
+          Nothing is emailed. Copy the link and send it by text. It works once and is only shown right after you create
+          it.
+        </p>
+        <CreateInvite />
+      </details>
       <InviteList invites={invites} />
     </section>
+  );
+}
+
+const sendStatusText: Record<InviteSendResult["status"], string> = {
+  sent: "Emailed",
+  "not-sent": "Not emailed (send the link yourself)",
+  "has-account": "Already has an account",
+  invalid: "Not an email address",
+};
+
+function EmailInvites() {
+  const router = useRouter();
+  const sendInvites = useServerFn(sendInvitesFn);
+  const [errors, setErrors] = useState<Errors>({});
+  const [pending, setPending] = useState(false);
+  const [results, setResults] = useState<ReadonlyArray<InviteSendResult> | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setPending(true);
+    setResults(null);
+    setCopied(null);
+    try {
+      const result = await sendInvites({
+        data: {
+          emails: String(form.get("emails") ?? ""),
+          role: form.get("role") === "ADMIN" ? "ADMIN" : "MEMBER",
+          expiresInDays: Number(form.get("expiresInDays")),
+          message: String(form.get("message") ?? ""),
+        },
+      });
+      if (!result.ok) {
+        setErrors(result.fieldErrors);
+        return;
+      }
+      setErrors({});
+      setResults(result.value);
+      formElement.reset();
+      await router.invalidate();
+    } catch {
+      setErrors({ form: "Could not send the invites. Please try again." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function copy(link: string) {
+    await navigator.clipboard.writeText(link);
+    setCopied(link);
+  }
+
+  return (
+    <div className="mb-8">
+      <form method="post" className="flex flex-col gap-4 md:max-w-lg" noValidate onSubmit={onSubmit}>
+        <div className="flex flex-col">
+          <label htmlFor="emails" className="text-md mb-2 font-bold uppercase">
+            Emails <span className="text-sm font-normal normal-case text-zinc-500">(one per line, or separated by commas)</span>
+          </label>
+          <textarea
+            id="emails"
+            name="emails"
+            rows={4}
+            autoComplete="off"
+            className="rounded-lg bg-zinc-50 p-2"
+            aria-invalid={errors.emails ? true : undefined}
+            aria-describedby={errors.emails ? "emails-error" : undefined}
+          />
+          {errors.emails && (
+            <p className="text-red-600" role="alert" id="emails-error">
+              {errors.emails}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col">
+          <label htmlFor="message" className="text-md mb-2 font-bold uppercase">
+            Note <span className="text-sm font-normal normal-case text-zinc-500">(optional, added to the email)</span>
+          </label>
+          <textarea id="message" name="message" rows={2} maxLength={1000} className="rounded-lg bg-zinc-50 p-2" />
+          {errors.message && (
+            <p className="text-red-600" role="alert">
+              {errors.message}
+            </p>
+          )}
+        </div>
+        <div className="flex gap-4">
+          <div className="flex flex-1 flex-col">
+            <label htmlFor="send-role" className="text-md mb-2 font-bold uppercase">
+              Role
+            </label>
+            <select id="send-role" name="role" defaultValue="MEMBER" className="rounded-lg bg-zinc-50 p-2">
+              <option value="MEMBER">Member</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+          </div>
+          <div className="flex flex-1 flex-col">
+            <label htmlFor="send-expires" className="text-md mb-2 font-bold uppercase">
+              Expires after (days)
+            </label>
+            <input
+              id="send-expires"
+              name="expiresInDays"
+              type="number"
+              min={1}
+              max={90}
+              defaultValue={DEFAULT_DAYS}
+              className="rounded-lg bg-zinc-50 p-2"
+              aria-invalid={errors.expiresInDays ? true : undefined}
+            />
+          </div>
+        </div>
+        {errors.expiresInDays && (
+          <p className="text-red-600" role="alert">
+            {errors.expiresInDays}
+          </p>
+        )}
+        {errors.form && (
+          <p className="text-red-600" role="alert">
+            {errors.form}
+          </p>
+        )}
+        <div className="flex justify-end">
+          <button
+            className="rounded-lg bg-teal-700 px-4 py-2 font-semibold capitalize tracking-widest text-zinc-50 hover:bg-teal-800 disabled:opacity-60"
+            type="submit"
+            disabled={pending}
+          >
+            {pending ? "Sending…" : "Email invites"}
+          </button>
+        </div>
+      </form>
+
+      {results && (
+        <div className="mt-6 rounded-lg border border-teal-700 bg-teal-50 p-4" role="status">
+          <p className="mb-2 font-bold">
+            {results.filter((r) => r.status === "sent").length} of {results.length} emailed
+          </p>
+          <p className="mb-3 text-sm text-zinc-600">You can also copy a link to text it. Links are only shown here now.</p>
+          <ul className="flex flex-col gap-2">
+            {results.map((r) => (
+              <li key={r.email} className="flex flex-col gap-1 md:flex-row md:items-center md:gap-3">
+                <span className="font-semibold">{r.email}</span>
+                <span className={r.status === "sent" ? "text-teal-800" : "text-red-700"}>{sendStatusText[r.status]}</span>
+                {"link" in r && (
+                  <button
+                    type="button"
+                    onClick={() => copy(r.link)}
+                    className="self-start rounded-lg bg-teal-700 px-3 py-1 text-sm font-semibold text-zinc-50 hover:bg-teal-800 md:ml-auto"
+                  >
+                    {copied === r.link ? "Copied" : "Copy link"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -76,7 +245,7 @@ function CreateInvite() {
   }
 
   return (
-    <div className="mb-12">
+    <div>
       <form method="post" className="flex flex-col gap-4 md:max-w-sm" noValidate onSubmit={onSubmit}>
         <div className="flex flex-col">
           <label htmlFor="email" className="text-md mb-2 font-bold uppercase">

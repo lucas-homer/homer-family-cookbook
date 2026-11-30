@@ -18,6 +18,7 @@ import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RecentlyViewedRouteImport } from './routes/recently-viewed'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known/apple-app-site-association'
 import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
 import { Route as CategoriesIndexRouteImport } from './routes/categories.index'
@@ -76,6 +77,12 @@ const SearchRoute = SearchRouteImport.update({
   path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAppleAppSiteAssociationRoute =
+  DotwellKnownAppleAppSiteAssociationRouteImport.update({
+    id: '/.well-known/apple-app-site-association',
+    path: '/.well-known/apple-app-site-association',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
   id: '/admin/categories',
   path: '/admin/categories',
@@ -147,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/recently-viewed': typeof RecentlyViewedRoute
   '/search': typeof SearchRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
@@ -168,6 +176,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/recently-viewed': typeof RecentlyViewedRoute
   '/search': typeof SearchRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
@@ -192,6 +201,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/recently-viewed': typeof RecentlyViewedRoute
   '/search': typeof SearchRoute
+  '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/recently-viewed'
     | '/search'
+    | '/.well-known/apple-app-site-association'
     | '/admin/categories'
     | '/admin/invites'
     | '/categories/$categoryId'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/recently-viewed'
     | '/search'
+    | '/.well-known/apple-app-site-association'
     | '/admin/categories'
     | '/admin/invites'
     | '/categories/$categoryId'
@@ -261,6 +273,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/recently-viewed'
     | '/search'
+    | '/.well-known/apple-app-site-association'
     | '/admin/categories'
     | '/admin/invites'
     | '/categories/$categoryId'
@@ -285,6 +298,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   RecentlyViewedRoute: typeof RecentlyViewedRoute
   SearchRoute: typeof SearchRoute
+  DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
   AdminInvitesRoute: typeof AdminInvitesRoute
   JoinTokenRoute: typeof JoinTokenRoute
@@ -358,6 +372,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/apple-app-site-association': {
+      id: '/.well-known/apple-app-site-association'
+      path: '/.well-known/apple-app-site-association'
+      fullPath: '/.well-known/apple-app-site-association'
+      preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/categories': {
@@ -485,6 +506,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   RecentlyViewedRoute: RecentlyViewedRoute,
   SearchRoute: SearchRoute,
+  DotwellKnownAppleAppSiteAssociationRoute:
+    DotwellKnownAppleAppSiteAssociationRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
   AdminInvitesRoute: AdminInvitesRoute,
   JoinTokenRoute: JoinTokenRoute,

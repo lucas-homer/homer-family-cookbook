@@ -20,7 +20,10 @@
       },
       "entitlements": {
         "com.apple.developer.usernotifications.time-sensitive": true
-      }
+      },
+      "associatedDomains": [
+        "applinks:homerfamilycookbook.com"
+      ]
     },
     "android": {
       "adaptiveIcon": {
