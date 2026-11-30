@@ -1,6 +1,5 @@
 import * as React from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, View } from "react-native";
-import ReAnimated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { cn } from "@/lib/utils";
 import { shadow } from "@/theme";
 import { useTheme } from "@/theme/use-theme";
@@ -147,25 +146,36 @@ export function TalkPill({ onPress, label = "Talk it through" }: { onPress?: () 
   );
 }
 
-export type VoiceToast = { id: number; text: string };
+export type VoiceToast = { id: number; text: string; leaving?: boolean };
+
+function ToastCard({ toast }: { toast: VoiceToast }) {
+  const [shown] = React.useState(() => new Animated.Value(0));
+  React.useEffect(() => {
+    Animated.timing(shown, { toValue: toast.leaving ? 0 : 1, duration: toast.leaving ? 250 : 180, useNativeDriver: true }).start();
+  }, [shown, toast.leaving]);
+  const translateY = shown.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
+  return (
+    <Animated.View style={{ opacity: shown, transform: [{ translateY }] }}>
+      <View className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2" style={{ boxShadow: shadow.card }}>
+        <Icon name="check" size={14} color="primary" strokeWidth={2.5} />
+        <Text variant="footnote" className="text-foreground" numberOfLines={2}>
+          {toast.text}
+        </Text>
+      </View>
+    </Animated.View>
+  );
+}
 
 /**
  * What "Talk it through" just did ("Added 2 tags"), one small card per
- * answer, stacked above the voice bar. The hook removes each after a moment.
- * Solid, not Glass: the cards fade, and Glass breaks under opacity.
+ * answer, stacked above the voice bar. The hook fades each out after a
+ * moment. Solid, not Glass: the cards fade, and Glass breaks under opacity.
  */
 export function VoiceToasts({ toasts, className }: { toasts: readonly VoiceToast[]; className?: string }) {
   return (
     <View pointerEvents="none" className={cn("items-center gap-1.5", className)} accessibilityLiveRegion="polite">
       {toasts.map((t) => (
-        <ReAnimated.View key={t.id} entering={FadeInDown.duration(180)} exiting={FadeOut.duration(250)} layout={LinearTransition.duration(180)}>
-          <View className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2" style={{ boxShadow: shadow.card }}>
-            <Icon name="check" size={14} color="primary" strokeWidth={2.5} />
-            <Text variant="footnote" className="text-foreground" numberOfLines={2}>
-              {t.text}
-            </Text>
-          </View>
-        </ReAnimated.View>
+        <ToastCard key={t.id} toast={t} />
       ))}
     </View>
   );

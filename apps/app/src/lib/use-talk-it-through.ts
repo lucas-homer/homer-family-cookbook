@@ -41,12 +41,14 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
   const [status, setStatus] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   // What each answer did ("Added 2 tags"), shown as toasts for TOAST_MS.
-  const [toasts, setToasts] = React.useState<{ id: number; text: string }[]>([]);
+  const [toasts, setToasts] = React.useState<{ id: number; text: string; leaving?: boolean }[]>([]);
   const toastId = React.useRef(0);
   const toast = React.useCallback((text: string) => {
     const id = ++toastId.current;
     setToasts((t) => [...t.slice(-2), { id, text }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
+    // Fade out, then remove.
+    setTimeout(() => setToasts((t) => t.map((x) => (x.id === id ? { ...x, leaving: true } : x))), TOAST_MS);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS + 300);
   }, []);
 
   // The latest values, for callbacks that outlive a render.
