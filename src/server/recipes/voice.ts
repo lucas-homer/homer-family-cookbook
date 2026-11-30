@@ -191,11 +191,15 @@ export const applyVoicePhrase = (_user: SessionUser, input: unknown, ask: AskJso
   Effect.gen(function* () {
     const sent = yield* decodeInput(VoiceInput)(input);
     const quick = commandOnly(sent);
-    if (quick) return quick;
+    if (quick) {
+      console.log("voice phrase", JSON.stringify({ at: new Date().toISOString(), section: sent.section, phrase: sent.phrase, quick: true, result: { section: quick.section, command: quick.command } }));
+      return quick;
+    }
     const sql = yield* SqlClient;
     const tags = yield* sql<{ name: string; tagGroup: string }>`SELECT name, tag_group FROM categories ORDER BY name COLLATE NOCASE`;
     const answer = yield* ask({ messages: voicePrompt(sent, tags), schema: ANSWER_SCHEMA });
     // For tuning the prompt from real use: what was heard and what the model did with it.
-    console.log("voice phrase", JSON.stringify({ section: sent.section, phrase: sent.phrase, answer }));
-    return cleanAnswer(answer, sent, tags);
+    const result = cleanAnswer(answer, sent, tags);
+    console.log("voice phrase", JSON.stringify({ at: new Date().toISOString(), section: sent.section, phrase: sent.phrase, sent: sent.form, answer, result }));
+    return result;
   });
