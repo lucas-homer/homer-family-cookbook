@@ -119,9 +119,22 @@ describe("talk it through", () => {
     });
   });
 
+  it("doesn't let a misheard word clear fields or take tags off", async () => {
+    const tags = [{ name: "Mains" }, { name: "Appetizers" }, { name: "Desserts" }];
+    const form = { ...blank, title: "Escarole Soup", tags: ["Mains", "Appetizers"], story: "Found it." };
+    const sent = { section: "basics" as const, form, phrase: "it yields 4 to 6" };
+    const out = cleanAnswer({ form: { title: "", story: "", tagsRemove: ["Mains", "Appetizers"], makes: "4 to 6 servings" } }, sent, tags);
+    expect(out.form).toMatchObject({ title: "Escarole Soup", story: "Found it.", tags: ["Mains", "Appetizers"], makes: "4 to 6 servings" });
+    expect(cleanAnswer({ form: { tagsRemove: ["Appetizers"] } }, { ...sent, phrase: "not an appetizer" }, tags).form.tags).toEqual(["Mains"]);
+    expect(cleanAnswer({ form: { tagsRemove: ["Mains", "Appetizers"] } }, { ...sent, phrase: "remove all the tags" }, tags).form.tags).toEqual([]);
+    expect(cleanAnswer({ form: { title: "" } }, { ...sent, phrase: "clear the title" }, tags).form.title).toBe("");
+    const ask: AskJson = () => Effect.die("should not be called");
+    expect(await run(applyVoicePhrase(alice, { phrase: "No.", section: "basics", form }, ask))).toMatchObject({ form, heard: "Didn't catch that" });
+  });
+
   it("adds and removes tags without dropping the others", () => {
     const tags = [{ name: "Breads" }, { name: "Christmas" }, { name: "Desserts" }];
-    const sent = { section: "basics" as const, form: { ...blank, tags: ["Desserts", "Christmas"] } };
+    const sent = { section: "basics" as const, form: { ...blank, tags: ["Desserts", "Christmas"] }, phrase: "not a dessert, it's a bread" };
     expect(cleanAnswer({ form: { tagsAdd: ["breads"], tagsRemove: ["Desserts"] } }, sent, tags).form.tags).toEqual(["Christmas", "Breads"]);
     expect(cleanAnswer({ form: { tagsAdd: ["Christmas", "Nope"] } }, sent, tags).form.tags).toEqual(["Desserts", "Christmas"]);
     expect(cleanAnswer({ form: {} }, sent, tags).form.tags).toEqual(["Desserts", "Christmas"]);

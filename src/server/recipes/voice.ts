@@ -76,8 +76,11 @@ export function voicePrompt(input: { phrase: string; section: VoiceSection; form
 Rules:
 - Apply the phrase to the form. Keep everything already there unless the phrase changes or removes it.
 - In "form", return only the fields this phrase changes, each in full (a changed list comes back whole, every row). Leave out fields that stay the same: {} when nothing changed.
-- Basics: title (Title Case), tags (only names from the lists below, spelled exactly; see Tags), makes (servings or count as short text, e.g. "16" or "6 to 8 servings"), story (the cook's words about where the recipe came from or who made it, lightly cleaned of ums, first person kept, never summarized).
+- Basics: title (Title Case), tags (only names from the lists below, spelled exactly; see Tags), makes (servings or count as short text, e.g. "16" or "6 to 8 servings"), story (where the recipe came from and who made it, written as clean cookbook sentences in the cook's voice: keep every fact and name, drop asides and filler like "there's not much of a story", "um", "so"). E.g. "and there's not much of a story Chelsea just found it on the New York Times cooking app" → "Chelsea found this on the New York Times Cooking app."
 - Story grows: put new story sentences in "storyAdd" (just the new words) and the app adds them to the end. In Basics, a sentence that isn't a title, tag or amount is more story. Use "story" (the whole new text) only when the cook corrects or removes what's there.
+- Spell food words correctly (escarole, not "escarle").
+- A phrase that is only "no", "yes", "okay" or a fragment you can't place changes nothing: return "form": {} and say so in heard.
+- If the cook names a tag that isn't in the lists, don't add anything for it and say so in heard (e.g. "No Soup tag").
 - The phrase comes from speech recognition and can mishear words. Fix a word that is clearly misheard for a cooking context ("lagoons" → "legumes", "time" → "thyme"), and leave anything you're unsure of as heard.
 - Tags: never send the tag list. Send "tagsAdd" (tags to add) and "tagsRemove" (tags to take off); the app keeps every other tag. A recipe can have many tags: add every tag the cook names, several at once if they say several.
 - Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says the tag's name or a clear synonym (never guess a Holiday, Ingredient or person tag from the title).
@@ -118,6 +121,15 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
   // cook asked to remove something; otherwise keep the rows as they were (a
   // model once answered [] to "diced" and wiped every ingredient).
   const removing = /\b(remove|delete|take (it |that |them )?(out|off)|scratch|get rid|drop|clear|no more|leave out|without)\b/i.test(sent.phrase ?? "");
+  // Clearing a field or taking tags off needs the cook to have said so: a
+  // misheard "No" once cleared the title and every tag.
+  const clearing = removing || /\b(clear|erase|blank|empty|start over)\b/i.test(sent.phrase ?? "");
+  const said = (name: string) => {
+    const p = (sent.phrase ?? "").toLowerCase();
+    const n = name.toLowerCase();
+    return p.includes(n) || p.includes(n.replace(/s$/, "")) || n.split(/[ &]+/).some((w) => w.length > 3 && p.includes(w.replace(/s$/, "")));
+  };
+  const keepText = (next: string, old: string) => (next === "" && old !== "" && !clearing ? old : next);
   const keepRows = <T,>(next: T[], given: boolean, old: readonly T[]): readonly T[] => (!given ? old : next.length < old.length && !removing ? old : next);
   const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.name]));
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, MAX_ROWS) : []);
@@ -127,16 +139,20 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
     return Number.isFinite(n) && n > 0 && n <= 24 * 60 ? Math.round(n * 60) / 60 : null;
   };
   const form: VoiceForm = {
-    title: "title" in f ? str(f.title, 200) : sent.form.title,
+    title: "title" in f ? keepText(str(f.title, 200), sent.form.title) : sent.form.title,
     tags: (() => {
       const pick = (v: unknown) => list(v).map((t) => byName.get(str(t, 100).toLowerCase())).filter((t): t is string => !!t);
-      const remove = new Set(pick(f.tagsRemove).map((t) => t.toLowerCase()));
+      const remove = new Set(
+        pick(f.tagsRemove)
+          .filter((t) => said(t) || (clearing && /\btags?\b/i.test(sent.phrase ?? "")))
+          .map((t) => t.toLowerCase()),
+      );
       const base = "tags" in f ? pickedTags : sent.form.tags;
       return [...new Set([...base.filter((t) => !remove.has(t.toLowerCase())), ...pick(f.tagsAdd)])];
     })(),
-    makes: "makes" in f ? str(f.makes, 100) : sent.form.makes,
+    makes: "makes" in f ? keepText(str(f.makes, 100), sent.form.makes) : sent.form.makes,
     story: (() => {
-      const base = "story" in f ? str(f.story, 10_000) : sent.form.story;
+      const base = "story" in f ? keepText(str(f.story, 10_000), sent.form.story) : sent.form.story;
       const add = str(f.storyAdd, 10_000);
       return add ? [base, add].filter(Boolean).join(" ").slice(0, 10_000) : base;
     })(),
@@ -183,6 +199,7 @@ export function commandOnly(sent: { phrase: string; section: VoiceSection; form:
   }
   const back = /^(?:go |let's go )?back to (?:the )?(basics|ingredients|steps)$/.exec(words);
   if (back) return same("back", back[1] as VoiceSection, `Back to ${SECTION_NAMES[back[1] as VoiceSection]}`);
+  if (/^(no|nope|yes|yeah|yep|okay|ok|hmm|wait|huh)?$/.test(words)) return same(null, sent.section, "Didn't catch that");
   if (/^(that's it|that is it|done|we're done|i'm done|all done|finished|that's all)$/.test(words)) return same("done", sent.section, "All done");
   return null;
 }

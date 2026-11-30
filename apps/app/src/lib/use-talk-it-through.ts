@@ -5,12 +5,16 @@ import type { Draft, Section } from "./recipe-draft";
 import type { Tag } from "./tags";
 import { applyVoiceForm, fromVoiceSection, toVoiceForm, toVoiceSection } from "./voice-draft";
 
-// "Talk it through" on the recipe form. iOS speech recognition hears one
-// phrase at a time (Apple's servers when online: on-device misheard more, e.g.
-// "legumes" as "lagoons"); each finished phrase goes to
-// the server with the form so far, and the answer fills the form. The mic
-// stays on across Basics, Ingredients and Steps until the cook pauses it,
-// says "that's it", or starts typing.
+// "Talk it through" on the recipe form. iOS speech recognition listens
+// continuously (Apple's servers when online: on-device misheard more, e.g.
+// "legumes" as "lagoons"). It cuts speech into utterances at short pauses, so
+// the hook gathers them until the cook has paused for PAUSE_MS and sends that
+// as one phrase, with the form so far, to the server; the answer fills the
+// form. Restarting the recognizer per phrase clipped words ("it yields 4 to 6
+// servings" arrived as "No"). The mic stays on across Basics, Ingredients and
+// Steps until the cook pauses it, says "that's it", or starts typing.
+
+const PAUSE_MS = 1500;
 
 export const HINTS: Record<Section, string> = {
   Basics: "Just talk. Try “Grandma's biscuits, a bread, makes a dozen.”",
@@ -42,6 +46,9 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
   });
   const want = React.useRef(false);
   const queue = React.useRef<string[]>([]);
+  // Finished utterances not sent yet, and the timer that sends them.
+  const pending = React.useRef("");
+  const flushTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const working = React.useRef(false);
 
   const begin = React.useCallback(() => {
@@ -49,7 +56,7 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     ExpoSpeechRecognitionModule.start({
       lang: "en-US",
       interimResults: true,
-      continuous: false,
+      continuous: true,
       addsPunctuation: true,
       iosTaskHint: "dictation",
       contextualStrings: ["next step", "that's it", "go back to", ...names].slice(0, 100),
@@ -59,6 +66,9 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
 
   const stop = React.useCallback((message: string | null = null) => {
     want.current = false;
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = null;
+    pending.current = "";
     setListening(false);
     setInterim("");
     setStatus(message);
@@ -105,17 +115,32 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     }
   }, [stop]);
 
+  const flush = React.useCallback(() => {
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = null;
+    const text = pending.current.trim();
+    pending.current = "";
+    setInterim("");
+    if (!text) return;
+    queue.current.push(text);
+    void pump();
+  }, [pump]);
+
   useSpeechRecognitionEvent("result", (event) => {
     const text = event.results[0]?.transcript?.trim() ?? "";
-    setInterim(text);
-    if (event.isFinal && text) {
-      setInterim("");
-      queue.current.push(text);
-      void pump();
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = null;
+    if (event.isFinal) {
+      if (text) pending.current = `${pending.current} ${text}`.trim();
+      setInterim(pending.current);
+      flushTimer.current = setTimeout(flush, PAUSE_MS);
+    } else {
+      setInterim(`${pending.current} ${text}`.trim());
     }
   });
-  // One phrase per recognition: start the next as soon as this one ends.
+  // Recognition ends on a time limit or error: send what was heard, and start again.
   useSpeechRecognitionEvent("end", () => {
+    flush();
     if (want.current) setTimeout(() => want.current && begin(), 120);
   });
   useSpeechRecognitionEvent("error", (event) => {
@@ -154,7 +179,11 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     listening,
     busy,
     start,
-    pause: () => stop(null),
+    pause: () => {
+      // Send what was already heard before the mic stops.
+      flush();
+      stop(null);
+    },
     /** Why the mic stopped, shown by the Talk it through button. */
     message: listening ? null : status,
     /** What to show in the voice bar now. */
