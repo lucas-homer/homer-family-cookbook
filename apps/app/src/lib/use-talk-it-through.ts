@@ -16,6 +16,7 @@ import { applyVoiceForm, fromVoiceSection, toVoiceForm, toVoiceSection } from ".
 // Steps until the cook pauses it, says "that's it", or starts typing.
 
 const PAUSE_MS = 1500;
+const TOAST_MS = 2600;
 
 export const HINTS: Record<Section, string> = {
   Basics: "Just talk. Try “Grandma's biscuits, a bread, makes a dozen.”",
@@ -39,6 +40,14 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
   const [interim, setInterim] = React.useState("");
   const [status, setStatus] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // What each answer did ("Added 2 tags"), shown as toasts for TOAST_MS.
+  const [toasts, setToasts] = React.useState<{ id: number; text: string }[]>([]);
+  const toastId = React.useRef(0);
+  const toast = React.useCallback((text: string) => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-2), { id, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), TOAST_MS);
+  }, []);
 
   // The latest values, for callbacks that outlive a render.
   const latest = React.useRef({ token, draft, tags, section, setDraft, setSection, onChanged });
@@ -99,7 +108,7 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
           });
           latest.current.onChanged?.(changed);
           latest.current.setSection(fromVoiceSection(result.section));
-          setStatus(result.heard);
+          toast(result.heard);
           if (result.command === "done") {
             queue.current = [];
             return stop("All done. Check it over, then Save.");
@@ -114,7 +123,7 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
       working.current = false;
       setBusy(false);
     }
-  }, [stop]);
+  }, [stop, toast]);
 
   const flush = React.useCallback(() => {
     if (flushTimer.current) clearTimeout(flushTimer.current);
@@ -182,7 +191,9 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     },
     /** Why the mic stopped, shown by the Talk it through button. */
     message: listening ? null : status,
+    /** What each answer did, newest last. */
+    toasts,
     /** What to show in the voice bar now. */
-    transcript: interim ? `“…${interim}”` : busy ? "Filling it in…" : (status ?? HINTS[section]),
+    transcript: interim ? `“…${interim}”` : busy ? "Filling it in…" : HINTS[section],
   };
 }

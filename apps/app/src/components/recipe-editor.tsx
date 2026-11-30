@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RecipeMediaGallery } from "@/components/recipe-media";
 import { DeleteRecipeButton, FormHeader, PendingPhotos, RecipeForm, useTags } from "@/components/recipe-form";
 import { useTopInset } from "@/components/screen";
-import { CheckTick, Glass, ListeningBadge, TalkPill, Text, VoiceBar } from "@/components/ui";
+import { CheckTick, Glass, ListeningBadge, TalkPill, Text, VoiceBar, VoiceToasts } from "@/components/ui";
 import { api, ApiError, type RecipeMedia } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { uploadMedia } from "@/lib/media";
@@ -164,6 +164,7 @@ export function RecipeEditor(props: Props) {
         bottomInset={talk.listening ? 150 : 70}
       />
       <View pointerEvents="box-none" className="absolute inset-x-2.5" style={{ bottom: insets.bottom + 10 }}>
+        <VoiceToasts toasts={talk.toasts} className="mb-2" />
         {talk.listening ? (
           <VoiceBar
             transcript={talk.transcript}
