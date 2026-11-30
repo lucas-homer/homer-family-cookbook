@@ -58,8 +58,15 @@ export async function shrinkPhoto(asset: ImagePicker.ImagePickerAsset): Promise<
   return { ...asset, uri: saved.uri, width: saved.width, height: saved.height, mimeType: "image/jpeg", fileSize: undefined };
 }
 
+// Each step of an upload, in the Metro log, to find where one gets stuck.
+const t0 = { at: 0 };
+const step = (what: string, extra?: object) => console.log(`upload ${Date.now() - t0.at}ms ${what}`, extra ? JSON.stringify(extra) : "");
+
 export async function uploadMedia(token: string, recipeId: string, picked: ImagePicker.ImagePickerAsset): Promise<RecipeMedia> {
+  t0.at = Date.now();
+  step("picked", { type: picked.type, mimeType: picked.mimeType, width: picked.width, height: picked.height, fileSize: picked.fileSize, uri: picked.uri.slice(-40) });
   const asset = await shrinkPhoto(picked);
+  step("shrunk", { width: asset.width, height: asset.height, uri: asset.uri.slice(-40) });
   const video = asset.type === "video";
   const max = video ? MAX_VIDEO_BYTES : MAX_PHOTO_BYTES;
   if (asset.fileSize && asset.fileSize > max) {
@@ -80,6 +87,7 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
       status = res.status;
       text = await res.text();
     } else {
+      step("sending", { url: url.replace(/\?.*/, "") });
       // Streams the file from disk, with its real length.
       const res = await FileSystem.uploadAsync(url, asset.uri, {
         httpMethod: "POST",
@@ -89,7 +97,9 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
       status = res.status;
       text = res.body;
     }
-  } catch {
+    step("sent", { status });
+  } catch (e) {
+    step("failed", { error: String(e) });
     throw new ApiError(0, "Offline", { form: "Couldn't upload. Check your connection and try again." });
   }
   const data = (() => {
