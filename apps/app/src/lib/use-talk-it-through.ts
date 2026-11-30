@@ -108,10 +108,11 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
           });
           latest.current.onChanged?.(changed);
           latest.current.setSection(fromVoiceSection(result.section));
-          toast(result.heard);
+          if (result.command !== "done") toast(result.heard);
           if (result.command === "done") {
             queue.current = [];
-            return stop("All done. Check it over, then Save.");
+            toast("All done. Check it over, then Save.");
+            return stop(null);
           }
         } catch (e) {
           queue.current = [];
