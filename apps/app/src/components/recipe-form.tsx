@@ -295,14 +295,16 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
             <View className={cn("min-h-[52px] flex-row items-center gap-2 px-3", i > 0 && "border-t border-border/10", fresh.has(row.key) && "bg-accent/20")}>
               <PlainInput
                 label={`Amount ${i + 1}`}
-                placeholder="2 cups"
+                placeholder="Amount"
                 value={row.quantity}
                 onChangeText={(quantity) => update(row.key, { quantity })}
+                multiline
+                blurOnSubmit
                 className="w-[92px] font-sans-semibold"
               />
               <PlainInput
                 label={`Ingredient ${i + 1}`}
-                placeholder="Flour"
+                placeholder={i === 0 ? "Flour" : "Ingredient"}
                 value={row.name}
                 onChangeText={(t) => onName(row, t)}
                 autoFocus={focusKey === row.key}
