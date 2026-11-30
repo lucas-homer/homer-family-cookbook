@@ -246,3 +246,52 @@ describe("listing invites", () => {
     expect(JSON.stringify(list)).not.toMatch(/tokenHash|token_hash/);
   });
 });
+
+describe("shared family links", () => {
+  const shared = (maxUses: number) =>
+    run(createInviteFor(ADMIN, { email: "", role: "MEMBER", expiresInDays: 14, maxUses }));
+
+  it("lets up to max_uses people join, then reads as used", async () => {
+    const invite = await shared(2);
+    const first = await run(redeemInvite(redeemer(invite.token)));
+    expect(first.role).toBe("MEMBER");
+    expect(await run(getOpenInvite(invite.token))).toMatchObject({ email: null });
+    await run(redeemInvite(redeemer(invite.token)));
+
+    const third = await failureOf(redeemInvite(redeemer(invite.token)));
+    expect(third).toMatchObject({ _tag: "InviteUnavailable", reason: "used" });
+
+    const listed = (await run(listInvites)).find((i) => i.id === invite.id)!;
+    expect(listed).toMatchObject({ status: "used", maxUses: 2, useCount: 2, usedByName: null });
+    const uses = await query((sql) => sql`SELECT user_id FROM invite_uses WHERE invite_id = ${invite.id}`);
+    expect(uses).toHaveLength(2);
+  });
+
+  it("gives the last place to exactly one of two people racing for it", async () => {
+    const invite = await shared(2);
+    await run(redeemInvite(redeemer(invite.token)));
+    const results = await Promise.allSettled([
+      run(redeemInvite(redeemer(invite.token))),
+      run(redeemInvite(redeemer(invite.token))),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rows = await query<{ useCount: number }>((sql) => sql`SELECT use_count FROM invites WHERE id = ${invite.id}`);
+    expect(rows[0]!.useCount).toBe(2);
+  });
+
+  it("stays open while places are left and can be revoked", async () => {
+    const invite = await shared(5);
+    await run(redeemInvite(redeemer(invite.token)));
+    expect(await run(revokeInvite(invite.id))).toBe(true);
+    expect(await failureOf(redeemInvite(redeemer(invite.token)))).toMatchObject({ reason: "expired" });
+  });
+
+  it("can't be locked to an email, make admins or exceed the cap", async () => {
+    const locked = await failureOf(createInviteFor(ADMIN, { email: "a@example.com", role: "MEMBER", expiresInDays: 14, maxUses: 3 }));
+    expect(locked._tag === "InvalidInput" && locked.fieldErrors).toHaveProperty("email");
+    const admin = await failureOf(createInviteFor(ADMIN, { email: "", role: "ADMIN", expiresInDays: 14, maxUses: 3 }));
+    expect(admin._tag === "InvalidInput" && admin.fieldErrors).toHaveProperty("role");
+    const tooMany = await failureOf(createInviteFor(ADMIN, { email: "", role: "MEMBER", expiresInDays: 14, maxUses: 101 }));
+    expect(tooMany._tag === "InvalidInput" && tooMany.fieldErrors).toHaveProperty("maxUses");
+  });
+});

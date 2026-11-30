@@ -92,6 +92,18 @@ WH946W7Z59 in the developer portal.
 The first build after a new target or capability needs automatic signing to
 make profiles, which `expo run:ios` can't do (see the build steps above).
 
+### Universal links (invite links open the app)
+
+`ios.associatedDomains` in `app.json` is `applinks:homerfamilycookbook.com`,
+and the site serves `/.well-known/apple-app-site-association`
+(`src/routes/[.]well-known/apple-app-site-association.ts`) for app id
+`WH946W7Z59.com.homerfamilycookbook.app`. Only `/join/*` opens the app (the
+`join/[token]` screen); every other link stays in Safari. iOS reads the file
+through Apple's CDN when the app is installed, so after the site changes,
+delete and reinstall the app to pick it up quickly. Associated Domains is a
+capability, so the first local build after adding it comes from Xcode, and
+the release profiles need the credentials step below again.
+
 ## TestFlight
 
 Beta and release builds run on EAS from the "App release" GitHub workflow
@@ -101,10 +113,11 @@ EAS credit.
 Done once already (Nov 2026): the app exists in App Store Connect, and the Expo
 account has the distribution certificate and an App Store Connect API key.
 
-### Signing credentials after a new target
+### Signing credentials after a new target or capability
 
 The release build can't answer prompts, so EAS needs a provisioning profile for
-every target before it runs. After adding a target (like the Live Activity
+every target before it runs. After adding a capability (like Associated
+Domains for universal links) or a target (like the Live Activity
 extension `com.homerfamilycookbook.app.liveactivities`), run this once on the
 Mac and sign in with the Apple account on team WH946W7Z59 when asked:
 

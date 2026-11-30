@@ -127,7 +127,7 @@ export function emitSql(rows: Record<string, Value[][]>): string {
     statements.push(`DELETE FROM sessions WHERE user_id = ${id};`);
     // Deleting an invite-referenced user would SET NULL on invites. Retain that
     // row and upsert it below, preserving both invite references and other users.
-    statements.push(`DELETE FROM users WHERE id = ${id} AND NOT EXISTS (SELECT 1 FROM invites WHERE created_by = ${id} OR used_by = ${id});`);
+    statements.push(`DELETE FROM users WHERE id = ${id} AND NOT EXISTS (SELECT 1 FROM invites WHERE created_by = ${id} OR used_by = ${id}) AND NOT EXISTS (SELECT 1 FROM invite_uses WHERE user_id = ${id});`);
   }
   for (const table of targetTables) for (const row of rows[table]!) {
     const upsert = table === 'users' ? ' ON CONFLICT(id) DO UPDATE SET ' + columns.users!.split(',').slice(1).map(c => `${c}=excluded.${c}`).join(',') : '';

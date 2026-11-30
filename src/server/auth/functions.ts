@@ -11,6 +11,7 @@ import { isResetTokenOpen, requestPasswordReset, resetPassword } from "./passwor
 import { sendEmail } from "../email";
 import { getOptionalUser, requireAdmin } from "./current-user";
 import { createInviteFor, inviteUnavailableMessage, join, login, revokeInviteById } from "./flows";
+import { sendInvites } from "./invite-emails";
 import { getOpenInvite, listInvites, type Role } from "./invites";
 
 // Thin server-function wrappers around the auth flows. Every state-changing
@@ -97,6 +98,7 @@ export interface CreateInviteData {
   readonly email: string;
   readonly role: Role;
   readonly expiresInDays: number;
+  readonly maxUses?: number;
 }
 
 export const createInviteFn = createServerFn({ method: "POST" })
@@ -107,6 +109,25 @@ export const createInviteFn = createServerFn({ method: "POST" })
         yield* requireSameOrigin;
         const admin = yield* requireAdmin;
         return yield* toFormResult(createInviteFor(admin, data));
+      }),
+    ),
+  );
+
+export interface SendInvitesData {
+  readonly emails: string;
+  readonly role: Role;
+  readonly expiresInDays: number;
+  readonly message: string;
+}
+
+export const sendInvitesFn = createServerFn({ method: "POST" })
+  .validator((data: SendInvitesData) => data)
+  .handler(({ data }) =>
+    runServer(
+      Effect.gen(function* () {
+        yield* requireSameOrigin;
+        const admin = yield* requireAdmin;
+        return yield* toFormResult(sendInvites(admin, data, { siteUrl: siteUrl(), send: sendEmail }));
       }),
     ),
   );
