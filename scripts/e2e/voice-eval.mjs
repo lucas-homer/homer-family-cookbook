@@ -3,7 +3,7 @@
 // one phrase at a time like the app, and prints the form each one ends with.
 // For judging how well the model (src/server/ai.ts) fills the form.
 //
-//   node scripts/e2e/voice-eval.mjs            # local site (`pnpm dev` on :5173), signs in as the E2E user
+//   node scripts/e2e/voice-eval.mjs            # local site (`HFC_REMOTE_AI=1 pnpm dev` on :5173), signs in as the E2E user
 //   node scripts/e2e/voice-eval.mjs biscuits   # one script by name
 //
 // Uses the local test user's password from the macOS Keychain; it is never printed.
