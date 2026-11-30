@@ -54,7 +54,14 @@
         {
           "photosPermission": "Choose photos and videos to add to your recipes.",
           "cameraPermission": "Take photos and videos for your recipes.",
-          "microphonePermission": "Record sound with videos for your recipes."
+          "microphonePermission": "Hear you when you talk a recipe through, and record sound with videos."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Hear you when you talk a recipe through, and record sound with videos.",
+          "speechRecognitionPermission": "So you can say a recipe instead of typing it. Speech is processed on your device when it can be."
         }
       ],
       "expo-notifications",

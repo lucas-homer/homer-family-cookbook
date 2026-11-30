@@ -21,6 +21,7 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, clas
           <Pressable
             key={o}
             accessibilityRole="tab"
+            testID={`${o} tab`}
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o)}
             className={cn("h-9 flex-1 items-center justify-center rounded-full", on && "bg-card")}

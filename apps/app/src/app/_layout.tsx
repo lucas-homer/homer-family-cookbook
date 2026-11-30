@@ -80,6 +80,9 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="join/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
+            {/* No swipe to dismiss: Cancel asks before throwing a recipe away. */}
+            <Stack.Screen name="new-recipe" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
+            <Stack.Screen name="edit-recipe/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
           </Stack>
           <FloatingTimers />
           <StatusBar style="auto" />

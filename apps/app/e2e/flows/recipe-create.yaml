@@ -1,0 +1,90 @@
+# New recipe: fill the three tabs, save, edit it, then delete it.
+# Writes to the local D1 only (never run against live).
+appId: ${APP_ID}
+name: Recipe create, edit, delete
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow: ../subflows/sign-in.yaml
+# iPhone: the account sheet stays open after signing in.
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- tapOn: "New recipe"
+- assertVisible: "New recipe"
+# Save with nothing in it: errors, still on the form.
+- tapOn: "Save"
+- assertVisible: "Title required"
+- tapOn:
+    id: "Title"
+- inputText: "E2E Spoon Bread"
+- tapOn: "Add tags"
+- tapOn: "Breads, .*"
+- tapOn: "Done"
+- tapOn:
+    id: "Makes"
+- inputText: "6"
+- takeScreenshot: recipe-new-basics
+# iPad (900pt and wider) shows all three sections side by side, no tabs.
+- runFlow:
+    when:
+      visible:
+        id: "Ingredients tab"
+    commands:
+      - tapOn:
+          id: "Ingredients tab"
+- tapOn:
+    id: "Amount 1"
+- inputText: "1 cup"
+- tapOn:
+    id: "Ingredient 1"
+- inputText: "cornmeal"
+- tapOn: "Add ingredient"
+- inputText: "milk"
+- takeScreenshot: recipe-new-ingredients
+- runFlow:
+    when:
+      visible:
+        id: "Steps tab"
+    commands:
+      - tapOn:
+          id: "Steps tab"
+- tapOn:
+    id: "Step 1"
+- inputText: "Whisk everything together."
+- tapOn: "Add step"
+- inputText: "Bake 30 minutes."
+- assertVisible: "Remove 30 min timer from step 2"
+- takeScreenshot: recipe-new-steps
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "E2E Spoon Bread"
+    timeout: 15000
+- assertVisible: "Whisk everything together."
+- takeScreenshot: recipe-saved
+# Edit: change the title.
+- tapOn: "Edit recipe"
+- extendedWaitUntil:
+    visible: "Edit recipe"
+    timeout: 15000
+- tapOn:
+    id: "Title"
+- eraseText
+- inputText: "E2E Spoonbread"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "E2E Spoonbread"
+    timeout: 15000
+# Delete it again so the local cookbook stays as it was.
+- tapOn: "Edit recipe"
+- extendedWaitUntil:
+    visible: "Delete recipe"
+    timeout: 15000
+- tapOn: "Delete recipe"
+# The alert's button (the form's own button reads "Delete recipe").
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Library"
+    timeout: 15000
+- assertNotVisible: "E2E Spoonbread"

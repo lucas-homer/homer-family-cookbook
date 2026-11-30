@@ -1,7 +1,5 @@
-import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { Platform } from "react-native";
 import { API_URL, ApiError, type RecipeMedia } from "./api";
 
 // Adding a photo or video to a recipe: pick or shoot it, then send the file
@@ -58,8 +56,15 @@ export async function shrinkPhoto(asset: ImagePicker.ImagePickerAsset): Promise<
   return { ...asset, uri: saved.uri, width: saved.width, height: saved.height, mimeType: "image/jpeg", fileSize: undefined };
 }
 
+// Each step of an upload, in the Metro log, to find where one gets stuck.
+const t0 = { at: 0 };
+const step = (what: string, extra?: object) => console.log(`upload ${Date.now() - t0.at}ms ${what}`, extra ? JSON.stringify(extra) : "");
+
 export async function uploadMedia(token: string, recipeId: string, picked: ImagePicker.ImagePickerAsset): Promise<RecipeMedia> {
+  t0.at = Date.now();
+  step("picked", { type: picked.type, mimeType: picked.mimeType, width: picked.width, height: picked.height, fileSize: picked.fileSize, uri: picked.uri.slice(-40) });
   const asset = await shrinkPhoto(picked);
+  step("shrunk", { width: asset.width, height: asset.height, uri: asset.uri.slice(-40) });
   const video = asset.type === "video";
   const max = video ? MAX_VIDEO_BYTES : MAX_PHOTO_BYTES;
   if (asset.fileSize && asset.fileSize > max) {
@@ -74,22 +79,17 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
   let status: number;
   let text: string;
   try {
-    if (Platform.OS === "web") {
-      const blob = await (await fetch(asset.uri)).blob();
-      const res = await fetch(url, { method: "POST", headers, body: blob });
-      status = res.status;
-      text = await res.text();
-    } else {
-      // Streams the file from disk, with its real length.
-      const res = await FileSystem.uploadAsync(url, asset.uri, {
-        httpMethod: "POST",
-        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-        headers,
-      });
-      status = res.status;
-      text = res.body;
-    }
-  } catch {
+    step("sending", { url: url.replace(/\?.*/, "") });
+    // fetch with the file as a Blob, on every platform. expo-file-system's
+    // legacy uploadAsync crashed the app on iOS (a Swift isolation trap in
+    // its background session), before the request ever left the phone.
+    const blob = await (await fetch(asset.uri)).blob();
+    const res = await fetch(url, { method: "POST", headers, body: blob });
+    status = res.status;
+    text = await res.text();
+    step("sent", { status });
+  } catch (e) {
+    step("failed", { error: String(e) });
     throw new ApiError(0, "Offline", { form: "Couldn't upload. Check your connection and try again." });
   }
   const data = (() => {

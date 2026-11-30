@@ -16,6 +16,9 @@ import { listFavoriteCategories, listFavorites, setFavorite } from "../favorites
 import { listRecentlyViewed } from "../reads";
 import { readRecipe, searchRecipes } from "../recipes/read";
 import { readRecipeViewerData } from "../recipes/viewer-data";
+import { createRecipe, deleteRecipe, readRecipeForEdit, updateRecipe } from "../recipes/write";
+import { applyVoicePhrase } from "../recipes/voice";
+import { askWorkersAi } from "../ai";
 import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
 
 // JSON API for the iOS app, served at /api/v1/*. It reuses the same Effect
@@ -183,6 +186,66 @@ const routes: ReadonlyArray<{
       }),
   },
   {
+    // Create a recipe. Same body and checks as the website's form; see RecipeInput.
+    method: "POST",
+    pattern: /^recipes$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* createRecipe(user, body), 201);
+      }),
+  },
+  {
+    // Replace a recipe's fields, ingredients and tags. Owner or admin only.
+    method: "PUT",
+    pattern: /^recipes\/([^/]+)$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* updateRecipe(user, { ...body, recipeId }));
+      }),
+  },
+  {
+    method: "DELETE",
+    pattern: /^recipes\/([^/]+)$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        return json(yield* deleteRecipe(user, { recipeId }));
+      }),
+  },
+  {
+    // "Talk it through": one heard phrase plus the form so far, back as the
+    // updated form. Signed-in only (it costs AI time). 503 when the model
+    // can't be reached, so the app can say so and keep what it has.
+    method: "POST",
+    pattern: /^recipe-voice$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* applyVoicePhrase(user, body, askWorkersAi));
+      }).pipe(
+        Effect.catchTag("AiFailed", (error) => {
+          console.error("Voice AI failed", error.reason, error.cause);
+          return Effect.succeed(json({ error: "AiUnavailable", reason: error.reason }, 503));
+        }),
+      ),
+  },
+  {
+    // What the edit screen starts from: raw instructions, saved timers and tag ids.
+    method: "GET",
+    pattern: /^recipes\/([^/]+)\/edit$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const { userId: _owner, ...recipe } = yield* readRecipeForEdit(user, { recipeId });
+        return json({ recipe });
+      }),
+  },
+  {
     // Add a photo or video. The body is the file itself (not a form), with its
     // real Content-Type and Content-Length. ?width=&height= are optional.
     method: "POST",
@@ -296,12 +359,15 @@ export const handleApiRequest = (request: Request): Effect.Effect<Response, neve
     return Effect.succeed(new Response(JSON.stringify({ error: "MethodNotAllowed" }), { status: 405, headers: { Allow: allow, "Content-Type": "application/json" } }));
   }
   const params = (route.pattern.exec(path) ?? []).slice(1).map((p) => decodeURIComponent(p));
+  const started = Date.now();
   return route.run(request, url, params).pipe(
     Effect.catch((error) => Effect.succeed(errorResponse(error))),
     Effect.catchCause((cause) => {
       console.error("API defect", Cause.pretty(cause));
       return Effect.succeed(json({ error: "ServerError" }, 500));
     }),
+    // One line per request (no bodies or tokens), to see what the app did.
+    Effect.tap((res) => Effect.sync(() => console.log(`api ${request.method} /${path} ${res.status} ${Date.now() - started}ms`))),
   );
 };
 

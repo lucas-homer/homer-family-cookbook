@@ -94,6 +94,7 @@ function CheckRow({ tag, on, onPress, last }: { tag: Tag; on: boolean; onPress?:
   return (
     <Pressable
       accessibilityRole="checkbox"
+      accessibilityLabel={`${tag.name}${tag.count != null ? `, ${tag.count} recipes` : ""}`}
       accessibilityState={{ checked: on }}
       onPress={onPress}
       className={cn("min-h-[46px] flex-row items-center gap-3 px-3.5 active:bg-border/5", !last && "border-b border-border/10")}

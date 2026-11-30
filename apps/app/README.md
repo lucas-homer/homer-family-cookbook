@@ -57,13 +57,19 @@ as written.
 ```bash
 cd ~/dev/homer-family-cookbook
 git fetch origin
-git checkout <branch>         # the PR's branch, or main
+git checkout <branch>
 git pull
 pnpm install
 cd apps/app
-pnpm ios:prebuild             # only when native setup changed: plugins, app.json ios/plugins, identifiers
-pnpm ios:device               # build and install on the plugged-in iPhone
+pnpm ios:prebuild
+pnpm ios:device
 ```
+
+`<branch>` is the PR's branch, or main. Run `pnpm ios:prebuild` only when the
+native setup changed (plugins, `app.json` ios/plugins, identifiers); skip it
+otherwise. `pnpm ios:device` builds and installs on the plugged-in iPhone.
+Paste the commands without comments: zsh passes a `#` comment to pnpm as
+arguments.
 
 After `pnpm ios:prebuild` adds a new target or capability, the first build has
 to come from Xcode so automatic signing can make profiles: `open

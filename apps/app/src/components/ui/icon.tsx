@@ -9,6 +9,8 @@ const paths = {
   minus: <Path d="M5 12h14" />,
   back: <Path d="M15 5l-7 7 7 7" />,
   chevron: <Path d="M9 5l7 7-7 7" />,
+  chevronUp: <Path d="M6 15l6-6 6 6" />,
+  chevronDown: <Path d="M6 9l6 6 6-6" />,
   x: <Path d="M6 6l12 12M18 6L6 18" />,
   expand: <Path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />,
   more: <><Circle cx="5" cy="12" r="1.3" /><Circle cx="12" cy="12" r="1.3" /><Circle cx="19" cy="12" r="1.3" /></>,
