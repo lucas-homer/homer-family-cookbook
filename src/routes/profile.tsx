@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
+import { deleteAccountFn } from "~/server/auth/functions";
 import { getProfile, updateNameFn } from "~/server/profile.functions";
 
 // Legacy /profile dumped raw JSON; legacy /admin/profile let admins rename
@@ -111,7 +112,87 @@ function Profile() {
       <RecipeLinks title="My Recipes" empty="You haven't added any recipes yet." recipes={recipes} />
       <RecipeLinks title="Favorites" empty="No favorites yet." recipes={favorites} />
       <RecipeLinks title="Recently Viewed" empty="Nothing viewed yet." recipes={recentlyViewed} />
+      <DeleteAccount />
     </div>
+  );
+}
+
+function DeleteAccount() {
+  const deleteAccount = useServerFn(deleteAccountFn);
+  const [open, setOpen] = useState(false);
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    try {
+      const result = await deleteAccount({ data: { password: String(form.get("password") ?? "") } });
+      if (!result.ok) {
+        setErrors(result.fieldErrors);
+        return;
+      }
+      // The session is gone; a full load shows the signed-out site.
+      window.location.assign("/");
+    } catch {
+      setErrors({ form: "Couldn't delete your account. Please try again." });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="mb-10 border-t border-zinc-200 pt-8">
+      <h2 className="mb-2 text-2xl">Delete account</h2>
+      <p className="mb-4 max-w-prose text-zinc-600">
+        Deleting your account removes your email, password, favorites and recently viewed, and signs you out everywhere.
+        Recipes, notes and photos you added stay in the cookbook under your name. This can't be undone.
+      </p>
+      {open ? (
+        <form onSubmit={onSubmit} className="flex flex-col gap-4 md:max-w-sm" noValidate>
+          <div className="flex flex-col">
+            <label htmlFor="delete-password" className={labelClass}>
+              Password
+            </label>
+            <input
+              id="delete-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              className={inputClass}
+              aria-invalid={errors.password ? true : undefined}
+            />
+            {errors.password ? (
+              <p className="text-red-600" role="alert">
+                {errors.password}
+              </p>
+            ) : null}
+          </div>
+          {errors.form ? (
+            <p className="text-red-600" role="alert">
+              {errors.form}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-4">
+            <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 font-semibold text-zinc-700">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={pending}
+              className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-zinc-50 hover:bg-red-800 disabled:opacity-60"
+            >
+              {pending ? "Deleting…" : "Delete my account"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="font-semibold text-red-700 hover:underline">
+          Delete my account…
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -1,14 +1,14 @@
 import { router } from "expo-router";
 import * as React from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 import { Button, Group, ListRow, SheetSurface, Text, TextField } from "@/components/ui";
-import { api, ApiError, authorName, inviteTokenFrom } from "@/lib/api";
+import { api, API_URL, ApiError, authorName, inviteTokenFrom } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 // Sign in (or, when signed in, the account sheet with Sign out). Signup is
 // invite-only and happens from the invite link.
 export default function SignIn() {
-  const { user, signIn, signOut } = useAuth();
+  const { user, signIn } = useAuth();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -32,29 +32,7 @@ export default function SignIn() {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  if (user) {
-    return (
-      <SheetSurface title="Account" confirm={{ label: "Done", onPress: close }} fill>
-        <View className="gap-2 px-4 pt-2">
-          <Text variant="title2">{authorName(user)}</Text>
-          <Text variant="subhead" className="text-muted-foreground">
-            {user.email}
-          </Text>
-          <Group>
-            <ListRow
-              label="Sign out"
-              destructive
-              chevron={false}
-              onPress={async () => {
-                await signOut();
-                close();
-              }}
-            />
-          </Group>
-        </View>
-      </SheetSurface>
-    );
-  }
+  if (user) return <AccountSheet onClose={close} />;
 
   const submit = async () => {
     setBusy(true);
@@ -124,6 +102,93 @@ export default function SignIn() {
             error={invite && !inviteToken ? "That doesn't look like an invite link." : undefined}
           />
           <Button label="Use invite" variant="secondary" block disabled={!inviteToken} onPress={() => inviteToken && router.replace(`/join/${inviteToken}`)} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SheetSurface>
+  );
+}
+
+// Signed in: who you are, Sign out, the privacy policy, and Delete account
+// (App Store guideline 5.1.1(v)). Deleting asks for the password, then confirms.
+function AccountSheet({ onClose }: { onClose: () => void }) {
+  const { user, token, signOut } = useAuth();
+  const [deleting, setDeleting] = React.useState(false);
+  const [password, setPassword] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  if (!user) return null;
+
+  const remove = async () => {
+    if (!token) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      await api.deleteAccount(token, password);
+      await signOut();
+      onClose();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 0) setErrors({ form: "You're offline. Check your connection and try again." });
+      else if (e instanceof ApiError && Object.keys(e.fieldErrors).length) setErrors(e.fieldErrors);
+      else setErrors({ form: "Couldn't delete your account. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirm = () =>
+    Alert.alert("Delete your account?", "This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: remove },
+    ]);
+
+  return (
+    <SheetSurface title="Account" confirm={{ label: "Done", onPress: onClose }} fill>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
+        <ScrollView contentContainerClassName="gap-2 px-4 pt-2" keyboardShouldPersistTaps="handled">
+          <Text variant="title2">{authorName(user)}</Text>
+          <Text variant="subhead" className="text-muted-foreground">
+            {user.email}
+          </Text>
+          <Group>
+            <ListRow
+              label="Sign out"
+              destructive
+              chevron={false}
+              onPress={async () => {
+                await signOut();
+                onClose();
+              }}
+            />
+          </Group>
+          <Group>
+            <ListRow label="Privacy policy" onPress={() => Linking.openURL(`${API_URL}/privacy`)} />
+            {deleting ? null : <ListRow label="Delete account" destructive chevron={false} onPress={() => setDeleting(true)} />}
+          </Group>
+          {deleting ? (
+            <View className="gap-3 pt-4">
+              <Text variant="section">Delete account</Text>
+              <Text variant="callout" className="text-muted-foreground">
+                This removes your email, password, favorites and recently viewed, and signs you out everywhere. Recipes,
+                notes and photos you added stay in the cookbook under your name.
+              </Text>
+              <TextField
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoComplete="current-password"
+                textContentType="password"
+                error={errors.password}
+              />
+              {errors.form ? (
+                <Text variant="footnote" className="text-destructive">
+                  {errors.form}
+                </Text>
+              ) : null}
+              <Button label="Delete my account" variant="destructive" block loading={busy} disabled={!password} onPress={confirm} />
+              <Button label="Cancel" variant="text" size="sm" onPress={() => setDeleting(false)} />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SheetSurface>

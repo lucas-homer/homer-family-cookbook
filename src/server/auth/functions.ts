@@ -4,12 +4,13 @@ import { Effect } from "effect";
 import { Forbidden } from "../errors";
 import { toFormResult } from "../input";
 import { runServer } from "../run";
-import { startSession } from "./cookies";
+import { clearSessionCookie, startSession } from "./cookies";
+import { deleteAccount } from "../account";
 import { isSameOriginRequest } from "./csrf";
 import { limitLoginAttempts, limitResetRequests } from "./rate-limit";
 import { isResetTokenOpen, requestPasswordReset, resetPassword } from "./password-reset";
 import { sendEmail } from "../email";
-import { getOptionalUser, requireAdmin } from "./current-user";
+import { getOptionalUser, requireAdmin, requireUser } from "./current-user";
 import { createInviteFor, inviteUnavailableMessage, join, login, revokeInviteById } from "./flows";
 import { sendInvites } from "./invite-emails";
 import { getOpenInvite, listInvites, type Role } from "./invites";
@@ -184,6 +185,19 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
             return { redirectTo: "/" };
           }),
         );
+      }),
+    ),
+  );
+
+// Deletes the signed-in person's account (see ../account.ts) and signs them out.
+export const deleteAccountFn = createServerFn({ method: "POST" })
+  .validator((data: { password: string }) => data)
+  .handler(({ data }) =>
+    runServer(
+      Effect.gen(function* () {
+        yield* requireSameOrigin;
+        const user = yield* requireUser;
+        return yield* toFormResult(Effect.andThen(deleteAccount(user, data), clearSessionCookie));
       }),
     ),
   );
