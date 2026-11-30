@@ -3,14 +3,17 @@ import type * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import * as React from "react";
 import { Alert, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RecipeMediaGallery } from "@/components/recipe-media";
 import { DeleteRecipeButton, FormHeader, PendingPhotos, RecipeForm, useTags } from "@/components/recipe-form";
 import { useTopInset } from "@/components/screen";
+import { CheckTick, Glass, ListeningBadge, TalkPill, Text, VoiceBar } from "@/components/ui";
 import { api, ApiError, type RecipeMedia } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { uploadMedia } from "@/lib/media";
-import { checkDraft, sameDraft, sectionOf, toInput, type Draft, type Section } from "@/lib/recipe-draft";
+import { checkDraft, sameDraft, sectionOf, stepTimers, toInput, type Draft, type Section } from "@/lib/recipe-draft";
 import { hasRequiredTag } from "@/lib/tags";
+import { useTalkItThrough } from "@/lib/use-talk-it-through";
 
 // New recipe and Edit recipe: the form, Cancel and Save. Saving sends the
 // whole recipe; field errors (ours or the server's) jump to their tab.
@@ -29,11 +32,28 @@ export function RecipeEditor(props: Props) {
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [photos, setPhotos] = React.useState<ImagePicker.ImagePickerAsset[]>([]);
   const setDraft = React.useCallback((update: (d: Draft) => Draft) => setDraftState(update), []);
+  const insets = useSafeAreaInsets();
+
+  // What voice just filled flashes butter for a moment.
+  const [fresh, setFresh] = React.useState<ReadonlySet<string>>(new Set());
+  const freshTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flash = React.useCallback((keys: Set<string>) => {
+    if (!keys.size) return;
+    setFresh(keys);
+    if (freshTimer.current) clearTimeout(freshTimer.current);
+    freshTimer.current = setTimeout(() => setFresh(new Set()), 1600);
+  }, []);
+  React.useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
+
+  const talk = useTalkItThrough({ token, draft, setDraft, tags: tags.data ?? [], section, setSection, onChanged: flash });
 
   const refreshLists = (id: string) => {
     for (const key of ["library", "recipe", "tag", "tags", "favorites", "recent", "search"]) void client.invalidateQueries({ queryKey: [key] });
     void client.invalidateQueries({ queryKey: ["recipe", id] });
   };
+
+  const pickedTags = (tags.data ?? []).filter((t) => draft.categoryIds.includes(String(t.id)));
+  const hasCourse = hasRequiredTag(pickedTags);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -119,7 +139,13 @@ export function RecipeEditor(props: Props) {
 
   return (
     <View className="flex-1 bg-grouped" style={{ paddingTop: top }}>
-      <FormHeader title={props.mode === "new" ? "New recipe" : "Edit recipe"} onCancel={cancel} onSave={() => save.mutate()} saving={save.isPending} />
+      <FormHeader
+        title={props.mode === "new" ? "New recipe" : "Edit recipe"}
+        onCancel={() => (talk.pause(), cancel())}
+        onSave={() => (talk.listening && talk.pause(), save.mutate())}
+        saving={save.isPending}
+        status={talk.listening ? <ListeningBadge /> : null}
+      />
       <RecipeForm
         draft={draft}
         setDraft={setDraft}
@@ -134,7 +160,66 @@ export function RecipeEditor(props: Props) {
           )
         }
         footer={props.mode === "edit" ? <DeleteRecipeButton onPress={confirmDelete} busy={remove.isPending} /> : null}
+        fresh={fresh}
+        bottomInset={talk.listening ? 150 : 70}
       />
+      <View pointerEvents="box-none" className="absolute inset-x-2.5" style={{ bottom: insets.bottom + 10 }}>
+        {talk.listening ? (
+          <VoiceBar
+            transcript={talk.transcript}
+            listening={!talk.busy}
+            checklist={section === "Basics" ? basicsChecklist(draft, hasCourse) : undefined}
+            summary={section === "Basics" ? undefined : <ListSummary draft={draft} section={section} />}
+            onMicPress={talk.pause}
+            onKeyboardPress={talk.pause}
+          />
+        ) : (
+          <View className="items-center gap-2">
+            {talk.message ? (
+              <Glass variant="strong" className="rounded-full px-4 py-2">
+                <Text variant="footnote" className="text-center text-foreground">
+                  {talk.message}
+                </Text>
+              </Glass>
+            ) : null}
+            <TalkPill onPress={() => void talk.start()} />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function basicsChecklist(draft: Draft, hasCourse: boolean) {
+  return [
+    { label: "Title", done: !!draft.title.trim() },
+    { label: "Course", done: hasCourse },
+    { label: "Makes", done: !!draft.servings.trim() },
+    { label: "Story", done: !!draft.background.trim() },
+  ];
+}
+
+function ListSummary({ draft, section }: { draft: Draft; section: Section }) {
+  if (section === "Ingredients") {
+    const n = draft.ingredients.filter((i) => i.name.trim()).length;
+    return (
+      <View className="flex-row items-center gap-2">
+        <CheckTick label={n === 1 ? "1 ingredient" : `${n} ingredients`} done={n > 0} />
+        <Text variant="caption" className="font-normal">
+          Say “next” for the steps
+        </Text>
+      </View>
+    );
+  }
+  const steps = draft.steps.filter((s) => s.text.trim());
+  const timers = steps.reduce((sum, s) => sum + stepTimers(s).length, 0);
+  return (
+    <View className="flex-row items-center gap-2">
+      <CheckTick label={steps.length === 1 ? "1 step" : `${steps.length} steps`} done={steps.length > 0} />
+      <CheckTick label={timers === 1 ? "1 timer" : `${timers} timers`} done={timers > 0} />
+      <Text variant="caption" className="font-normal">
+        Say “next step”
+      </Text>
     </View>
   );
 }

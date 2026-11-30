@@ -159,7 +159,9 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     listening,
     busy,
     start,
-    pause: () => stop("Paused. Tap the mic to keep going."),
+    pause: () => stop(null),
+    /** Why the mic stopped, shown by the Talk it through button. */
+    message: listening ? null : status,
     /** What to show in the voice bar now. */
     transcript: interim ? `“…${interim}”` : busy ? "Filling it in…" : (status ?? HINTS[section]),
   };
