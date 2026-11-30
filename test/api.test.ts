@@ -254,7 +254,7 @@ describe("API recipe writes", () => {
 });
 
 describe("API talk it through", () => {
-  const body = JSON.stringify({ phrase: "next", section: "basics", form: { title: "", tags: [], makes: "", story: "", ingredients: [], steps: [] } });
+  const body = JSON.stringify({ phrase: "lemon bars", section: "basics", form: { title: "", tags: [], makes: "", story: "", ingredients: [], steps: [] } });
   it("needs a token, and answers 503 when the model can't be reached", async () => {
     expect((await call("recipe-voice", { method: "POST", body })).status).toBe(401);
     // A session made directly: this file has used up the login limiter by now.

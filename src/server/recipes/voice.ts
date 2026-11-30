@@ -56,7 +56,6 @@ const ANSWER_SCHEMA = {
           items: { type: "object", properties: { text: { type: "string" }, timerMinutes: { type: ["number", "null"] } }, required: ["text", "timerMinutes"] },
         },
       },
-      required: ["title", "tags", "makes", "story", "ingredients", "steps"],
     },
     section: { type: "string", enum: ["basics", "ingredients", "steps"] },
     command: { type: ["string", "null"], enum: ["next", "back", "done", null] },
@@ -72,10 +71,11 @@ export function voicePrompt(input: { phrase: string; section: VoiceSection; form
 
 Rules:
 - Apply the phrase to the form. Keep everything already there unless the phrase changes or removes it.
+- In "form", return only the fields this phrase changes, each in full (a changed list comes back whole, every row). Leave out fields that stay the same: {} when nothing changed.
 - Basics: title (Title Case), tags (only names from the lists below, spelled exactly), makes (servings or count as short text, e.g. "16" or "6 to 8 servings"), story (the cook's words about where the recipe came from, lightly cleaned of ums, first person kept).
-- Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says them.
+- Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says the tag's name or a clear synonym (never guess a Holiday, Ingredient or person tag from the title).
 - Ingredients: list of {qty, item}. Normalize amounts: "2 cups", "1 tbsp", "¾ cup", "3 lb", "" when none (e.g. salt and pepper). One ingredient per entry; split lists. item is short text like "cold butter, cubed".
-- Steps: list of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Oven temps as "450°F".
+- Steps: list of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Keep times in text as said, ranges too ("bake 20 to 25 minutes"). Oven temps as "450°F".
 - Corrections ("actually", "wait, no", "make that", "scratch that") change the earlier value instead of adding a new one.
 - Commands: "next" moves basics → ingredients → steps. "next step" while in steps just means the following words are a new step (no command). "go back to X" moves to that section (command "back"). "that's it" / "done" / "we're done" finishes (command "done"). Return the command and the resulting section.
 - Put new ingredients and steps in the section the cook is in, unless the phrase clearly belongs elsewhere.
@@ -85,7 +85,7 @@ Rules:
 Course tags: ${courses.join(", ") || "(none)"}
 Other tags: ${others.join(", ") || "(none)"}
 
-Reply with only JSON: {"form":{"title":"","tags":[],"makes":"","story":"","ingredients":[{"qty":"","item":""}],"steps":[{"text":"","timerMinutes":null}]},"section":"basics|ingredients|steps","command":null,"heard":""}`;
+Reply with only JSON, e.g. {"form":{"ingredients":[{"qty":"2 cups","item":"flour"}]},"section":"ingredients","command":null,"heard":"Added flour"}`;
   const user = `Current section: ${input.section}
 Current form (JSON):
 ${JSON.stringify(input.form)}
@@ -134,9 +134,38 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
   return { form, section, command, heard: str(a.heard, 200) || "Updated" };
 }
 
+const SECTION_NAMES: Record<VoiceSection, string> = { basics: "Basics", ingredients: "Ingredients", steps: "Steps" };
+const NEXT: Record<VoiceSection, VoiceSection> = { basics: "ingredients", ingredients: "steps", steps: "steps" };
+
+/**
+ * A phrase that is only a command ("next", "next step", "go back to steps",
+ * "that's it") answered without the model, which took 6–30 s for these.
+ */
+export function commandOnly(sent: { phrase: string; section: VoiceSection; form: VoiceForm }): VoiceResult | null {
+  const words = sent.phrase
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[^a-z' ]+/g, " ")
+    .replace(/\b(okay|ok|alright|all right|so|um|uh|and|now|then|please)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const same = (command: VoiceResult["command"], section: VoiceSection, heard: string): VoiceResult => ({ form: sent.form, section, command, heard });
+  if (/^(next step|new step|another step)$/.test(words) && sent.section === "steps") return same(null, "steps", "Ready for the next step");
+  if (/^(next|next section|next step|go on|moving on|move on)$/.test(words)) {
+    const to = NEXT[sent.section];
+    return to === sent.section ? same(null, to, "Ready for the next step") : same("next", to, `On to ${SECTION_NAMES[to]}`);
+  }
+  const back = /^(?:go |let's go )?back to (?:the )?(basics|ingredients|steps)$/.exec(words);
+  if (back) return same("back", back[1] as VoiceSection, `Back to ${SECTION_NAMES[back[1] as VoiceSection]}`);
+  if (/^(that's it|that is it|done|we're done|i'm done|all done|finished|that's all)$/.test(words)) return same("done", sent.section, "All done");
+  return null;
+}
+
 export const applyVoicePhrase = (_user: SessionUser, input: unknown, ask: AskJson) =>
   Effect.gen(function* () {
     const sent = yield* decodeInput(VoiceInput)(input);
+    const quick = commandOnly(sent);
+    if (quick) return quick;
     const sql = yield* SqlClient;
     const tags = yield* sql<{ name: string; tagGroup: string }>`SELECT name, tag_group FROM categories ORDER BY name COLLATE NOCASE`;
     const answer = yield* ask({ messages: voicePrompt(sent, tags), schema: ANSWER_SCHEMA });

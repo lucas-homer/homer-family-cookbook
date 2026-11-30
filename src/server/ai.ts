@@ -41,10 +41,16 @@ export function answerOf(output: unknown): unknown {
   }
 }
 
-export const askWorkersAi: AskJson = ({ messages, schema, maxTokens = 2048 }) =>
+// What the model said, cut short, for the log when its answer can't be read.
+function rawOf(output: unknown): { text: string; finish: unknown } {
+  const o = output as { response?: unknown; choices?: { finish_reason?: unknown; message?: { content?: unknown; reasoning_content?: unknown } }[] } | null;
+  const choice = o?.choices?.[0];
+  const raw = o?.response ?? choice?.message?.content ?? choice?.message?.reasoning_content ?? output;
+  return { text: (typeof raw === "string" ? raw : JSON.stringify(raw) ?? "").slice(0, 300), finish: choice?.finish_reason ?? null };
+}
+
+const askOnce = (ai: AiBinding, messages: ReadonlyArray<ChatMessage>, schema: object, maxTokens: number) =>
   Effect.gen(function* () {
-    const ai = (env as unknown as { AI?: AiBinding }).AI;
-    if (!ai) return yield* Effect.fail(new AiFailed({ reason: "unavailable" }));
     const output = yield* Effect.tryPromise({
       try: () =>
         ai.run(RECIPE_MODEL, {
@@ -52,8 +58,24 @@ export const askWorkersAi: AskJson = ({ messages, schema, maxTokens = 2048 }) =>
           max_tokens: maxTokens,
           temperature: 0.1,
           response_format: { type: "json_schema", json_schema: schema },
+          // Gemma 4 thinks first by default: slow, and it can spend the whole
+          // token budget before the JSON. Filling a form doesn't need it.
+          chat_template_kwargs: { enable_thinking: false },
         }),
       catch: (cause) => new AiFailed({ reason: "unavailable", cause }),
     });
-    return yield* Effect.try({ try: () => answerOf(output), catch: (cause) => new AiFailed({ reason: "bad_answer", cause }) });
+    return yield* Effect.try({ try: () => answerOf(output), catch: (cause) => new AiFailed({ reason: "bad_answer", cause: { error: String(cause), ...rawOf(output) } }) });
+  });
+
+/** One retry when the answer isn't JSON; the model rarely does that twice in a row. */
+export const askWorkersAi: AskJson = ({ messages, schema, maxTokens = 2048 }) =>
+  Effect.gen(function* () {
+    const ai = (env as unknown as { AI?: AiBinding }).AI;
+    if (!ai) return yield* Effect.fail(new AiFailed({ reason: "unavailable" }));
+    return yield* askOnce(ai, messages, schema, maxTokens).pipe(
+      Effect.catchIf(
+        (e) => e.reason === "bad_answer",
+        (e) => Effect.logWarning("Voice AI bad answer, retrying", e.cause).pipe(Effect.andThen(askOnce(ai, messages, schema, maxTokens))),
+      ),
+    );
   });

@@ -43,7 +43,7 @@ describe("talk it through", () => {
 
   it("passes model failures through for the route to answer 503", async () => {
     const ask: AskJson = () => Effect.fail(new AiFailed({ reason: "unavailable" }));
-    expect(await runError(applyVoicePhrase(alice, { phrase: "next", section: "basics", form: blank }, ask))).toMatchObject({ _tag: "AiFailed" });
+    expect(await runError(applyVoicePhrase(alice, { phrase: "two cups flour", section: "ingredients", form: blank }, ask))).toMatchObject({ _tag: "AiFailed" });
   });
 
   it("cleans a sloppy answer: bad timers, unknown section, missing fields", () => {
@@ -67,6 +67,35 @@ describe("talk it through", () => {
     expect(answerOf({ response: { a: 1 } })).toEqual({ a: 1 });
     expect(answerOf({ response: '```json\n{"a":2}\n```' })).toEqual({ a: 2 });
     expect(answerOf({ choices: [{ message: { content: 'Sure! {"a":3} Hope that helps' } }] })).toEqual({ a: 3 });
+  });
+
+  it("answers bare commands without the model", async () => {
+    const ask: AskJson = () => Effect.die("should not be called");
+    const form = { ...blank, title: "Lemon Bars" };
+    const say = (phrase: string, section: "basics" | "ingredients" | "steps") => run(applyVoicePhrase(alice, { phrase, section, form }, ask));
+    expect(await say("Okay, next.", "basics")).toEqual({ form, section: "ingredients", command: "next", heard: "On to Ingredients" });
+    expect(await say("next", "ingredients")).toMatchObject({ section: "steps", command: "next" });
+    expect(await say("Next step.", "steps")).toEqual({ form, section: "steps", command: null, heard: "Ready for the next step" });
+    expect(await say("go back to ingredients", "steps")).toMatchObject({ section: "ingredients", command: "back" });
+    expect(await say("That's it.", "steps")).toMatchObject({ section: "steps", command: "done" });
+    expect(await say("done", "ingredients")).toMatchObject({ command: "done" });
+  });
+
+  it("asks the model when a command comes with more words", async () => {
+    let asked = 0;
+    const ask: AskJson = () => {
+      asked++;
+      return Effect.succeed({ form: {}, section: "steps", command: null, heard: "" });
+    };
+    await run(applyVoicePhrase(alice, { phrase: "next step, bake it twenty minutes", section: "steps", form: blank }, ask));
+    await run(applyVoicePhrase(alice, { phrase: "oh, add the zest of one lemon", section: "ingredients", form: blank }, ask));
+    expect(asked).toBe(2);
+  });
+
+  it("keeps fields the model leaves out of a partial answer", () => {
+    const sent = { section: "ingredients" as const, form: { ...blank, title: "Kept", ingredients: [{ qty: "1 cup", item: "flour" }] } };
+    const out = cleanAnswer({ form: { ingredients: [{ qty: "1 cup", item: "flour" }, { qty: "2", item: "eggs" }] }, section: "ingredients", command: null, heard: "Added eggs" }, sent, []);
+    expect(out.form).toEqual({ ...sent.form, ingredients: [{ qty: "1 cup", item: "flour" }, { qty: "2", item: "eggs" }] });
   });
 
   it("builds a prompt with the section and form", () => {
