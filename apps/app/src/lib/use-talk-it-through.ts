@@ -3,6 +3,7 @@ import * as React from "react";
 import { api, ApiError } from "./api";
 import type { Draft, Section } from "./recipe-draft";
 import type { Tag } from "./tags";
+import { PhraseGatherer } from "./phrase-gatherer";
 import { applyVoiceForm, fromVoiceSection, toVoiceForm, toVoiceSection } from "./voice-draft";
 
 // "Talk it through" on the recipe form. iOS speech recognition listens
@@ -46,8 +47,8 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
   });
   const want = React.useRef(false);
   const queue = React.useRef<string[]>([]);
-  // Finished utterances not sent yet, and the timer that sends them.
-  const pending = React.useRef("");
+  // What was heard and not sent yet, and the timer that sends it on a pause.
+  const gatherer = React.useRef(new PhraseGatherer());
   const flushTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const working = React.useRef(false);
 
@@ -68,7 +69,7 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     want.current = false;
     if (flushTimer.current) clearTimeout(flushTimer.current);
     flushTimer.current = null;
-    pending.current = "";
+    gatherer.current.reset();
     setListening(false);
     setInterim("");
     setStatus(message);
@@ -118,8 +119,7 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
   const flush = React.useCallback(() => {
     if (flushTimer.current) clearTimeout(flushTimer.current);
     flushTimer.current = null;
-    const text = pending.current.trim();
-    pending.current = "";
+    const text = gatherer.current.take();
     setInterim("");
     if (!text) return;
     queue.current.push(text);
@@ -128,19 +128,15 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
 
   useSpeechRecognitionEvent("result", (event) => {
     const text = event.results[0]?.transcript?.trim() ?? "";
+    setInterim(gatherer.current.result(text, event.isFinal));
+    // Send once the cook pauses, whether or not iOS has called it final.
     if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushTimer.current = null;
-    if (event.isFinal) {
-      if (text) pending.current = `${pending.current} ${text}`.trim();
-      setInterim(pending.current);
-      flushTimer.current = setTimeout(flush, PAUSE_MS);
-    } else {
-      setInterim(`${pending.current} ${text}`.trim());
-    }
+    flushTimer.current = setTimeout(flush, PAUSE_MS);
   });
   // Recognition ends on a time limit or error: send what was heard, and start again.
   useSpeechRecognitionEvent("end", () => {
     flush();
+    gatherer.current.reset();
     if (want.current) setTimeout(() => want.current && begin(), 120);
   });
   useSpeechRecognitionEvent("error", (event) => {
