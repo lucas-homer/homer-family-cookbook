@@ -16,6 +16,8 @@ import { listRecentlyViewed } from "../reads";
 import { readRecipe, searchRecipes } from "../recipes/read";
 import { readRecipeViewerData } from "../recipes/viewer-data";
 import { createRecipe, deleteRecipe, readRecipeForEdit, updateRecipe } from "../recipes/write";
+import { applyVoicePhrase } from "../recipes/voice";
+import { askWorkersAi } from "../ai";
 import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
 
 // JSON API for the iOS app, served at /api/v1/*. It reuses the same Effect
@@ -200,6 +202,24 @@ const routes: ReadonlyArray<{
         const user = yield* requireUser(request);
         return json(yield* deleteRecipe(user, { recipeId }));
       }),
+  },
+  {
+    // "Talk it through": one heard phrase plus the form so far, back as the
+    // updated form. Signed-in only (it costs AI time). 503 when the model
+    // can't be reached, so the app can say so and keep what it has.
+    method: "POST",
+    pattern: /^recipe-voice$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* applyVoicePhrase(user, body, askWorkersAi));
+      }).pipe(
+        Effect.catchTag("AiFailed", (error) => {
+          console.error("Voice AI failed", error.reason, error.cause);
+          return Effect.succeed(json({ error: "AiUnavailable", reason: error.reason }, 503));
+        }),
+      ),
   },
   {
     // What the edit screen starts from: raw instructions, saved timers and tag ids.

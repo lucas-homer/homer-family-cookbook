@@ -12,6 +12,8 @@ export default defineConfig(async () => {
       cloudflareTest({
         main: "./test/worker.ts",
         wrangler: { configPath: "./wrangler.jsonc" },
+        // Tests never reach Cloudflare: Workers AI (the AI binding) is faked in tests.
+        remoteBindings: false,
         miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
       }),
     ],

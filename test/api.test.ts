@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql/SqlClient";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApiRequest } from "~/server/api/handler";
 import { createInvite } from "~/server/auth/invites";
+import { createSession } from "~/server/auth/session";
 import { runtime } from "~/server/runtime";
 
 const BASE = "https://cookbook.example/api/v1/";
@@ -249,5 +250,16 @@ describe("API recipe writes", () => {
     expect((await call("recipes/api-2", { method: "PUT", token, body: JSON.stringify(recipe) })).status).toBe(403);
     expect((await call("recipes/api-2", { method: "DELETE", token })).status).toBe(403);
     expect((await call("recipes/api-2")).body?.recipe.title).toBe("apple cake");
+  });
+});
+
+describe("API talk it through", () => {
+  const body = JSON.stringify({ phrase: "next", section: "basics", form: { title: "", tags: [], makes: "", story: "", ingredients: [], steps: [] } });
+  it("needs a token, and answers 503 when the model can't be reached", async () => {
+    expect((await call("recipe-voice", { method: "POST", body })).status).toBe(401);
+    // A session made directly: this file has used up the login limiter by now.
+    const session = await runtime.runPromise(createSession("api-other"));
+    const res = await call("recipe-voice", { method: "POST", token: session.token, body });
+    expect(res).toMatchObject({ status: 503, body: { error: "AiUnavailable" } });
   });
 });
