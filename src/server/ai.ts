@@ -65,7 +65,11 @@ const askOnce = (ai: AiBinding, messages: ReadonlyArray<ChatMessage>, schema: ob
       catch: (cause) => new AiFailed({ reason: "unavailable", cause }),
     });
     return yield* Effect.try({ try: () => answerOf(output), catch: (cause) => new AiFailed({ reason: "bad_answer", cause: { error: String(cause), ...rawOf(output) } }) });
-  });
+  }).pipe(
+    // Most answers take 1–3 s, but one took 81 s and held up every phrase
+    // queued behind it. Give up and ask again (the retry below) instead.
+    Effect.timeoutOrElse({ duration: "12 seconds", orElse: () => Effect.fail(new AiFailed({ reason: "bad_answer", cause: "timed out after 12 s" })) }),
+  );
 
 /** One retry when the answer isn't JSON; the model rarely does that twice in a row. */
 export const askWorkersAi: AskJson = ({ messages, schema, maxTokens = 2048 }) =>

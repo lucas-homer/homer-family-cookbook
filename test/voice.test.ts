@@ -103,7 +103,7 @@ describe("talk it through", () => {
     const out = cleanAnswer({ form: { ingredientsAdd: [{ qty: "1 ½ cups", item: "milk" }], stepsAdd: [{ text: "Bake.", timerMinutes: 20 }] } }, sent, []);
     expect(out.form.ingredients).toEqual([{ qty: "2 cups", item: "flour" }, { qty: "1 ½ cups", item: "milk" }]);
     expect(out.form.steps).toEqual([{ text: "Mix.", timerMinutes: null }, { text: "Bake.", timerMinutes: 20 }]);
-    const fixed = cleanAnswer({ form: { ingredients: [{ qty: "2 cups", item: "bread flour" }] } }, sent, []);
+    const fixed = cleanAnswer({ form: { ingredients: [{ qty: "2 cups", item: "bread flour" }] } }, { ...sent, phrase: "actually make that bread flour" }, []);
     expect(fixed.form.ingredients).toEqual([{ qty: "2 cups", item: "bread flour" }]);
   });
 
@@ -117,6 +117,30 @@ describe("talk it through", () => {
       qty: "2",
       item: "carrots, diced",
     });
+  });
+
+  it("adds a whole list's new rows instead of replacing rows when nothing was corrected", () => {
+    const oil = { qty: "2 tbsp", item: "olive oil" };
+    const form = { ...blank, ingredients: [oil] };
+    // The model answered "1 small onion" with a one-row list that dropped the oil.
+    expect(cleanAnswer({ form: { ingredients: [{ qty: "1", item: "small onion" }] } }, { section: "ingredients", form, phrase: "1 small onion" }, []).form.ingredients).toEqual([
+      oil,
+      { qty: "1", item: "small onion" },
+    ]);
+    // Rows repeated from the form aren't added twice.
+    const onion = { qty: "1", item: "small onion" };
+    const two = { ...blank, ingredients: [oil, onion] };
+    expect(
+      cleanAnswer({ form: { ingredients: [oil, onion, { qty: "2", item: "carrots" }] } }, { section: "ingredients", form: two, phrase: "2 carrots" }, []).form.ingredients,
+    ).toEqual([oil, onion, { qty: "2", item: "carrots" }]);
+    // It can still finish the last row.
+    expect(
+      cleanAnswer({ form: { ingredients: [oil, { qty: "1", item: "small onion, diced" }] } }, { section: "ingredients", form: two, phrase: "diced" }, []).form.ingredients,
+    ).toEqual([oil, { qty: "1", item: "small onion, diced" }]);
+    // A correction takes the list as written.
+    expect(
+      cleanAnswer({ form: { ingredients: [{ qty: "3 tbsp", item: "olive oil" }, onion] } }, { section: "ingredients", form: two, phrase: "actually 3 tablespoons of oil" }, []).form.ingredients,
+    ).toEqual([{ qty: "3 tbsp", item: "olive oil" }, onion]);
   });
 
   it("doesn't let a misheard word clear fields or take tags off", async () => {

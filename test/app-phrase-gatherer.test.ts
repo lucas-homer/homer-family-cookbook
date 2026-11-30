@@ -31,3 +31,29 @@ describe("phrase gatherer", () => {
     expect(g.take()).toBe("Recipe is escarole soup.");
   });
 });
+
+describe("phrase gatherer with cumulative transcripts", () => {
+  it("doesn't resend the whole session when iOS repeats it after a final", () => {
+    const g = new PhraseGatherer();
+    g.result("Two tablespoons olive oil", false);
+    expect(g.take()).toBe("Two tablespoons olive oil");
+    g.result("Two tablespoons olive oil.", true);
+    expect(g.take()).toBeNull();
+    // The next transcript starts again from the top.
+    expect(g.result("Two tablespoons olive oil. 1 small onion", false)).toBe("1 small onion");
+    expect(g.take()).toBe("1 small onion");
+    g.result("Two tablespoons olive oil. 1 small onion, diced.", true);
+    expect(g.take()).toBe("diced.");
+    expect(g.result("2 tablespoons olive oil. 1 small onion, diced. 2 carrots", false)).toBe("2 carrots");
+    expect(g.take()).toBe("2 carrots");
+    expect(g.take()).toBeNull();
+  });
+
+  it("starts afresh after the mic stops", () => {
+    const g = new PhraseGatherer();
+    g.result("lemon bars", true);
+    expect(g.take()).toBe("lemon bars");
+    g.reset();
+    expect(g.result("a dessert", false)).toBe("a dessert");
+  });
+});

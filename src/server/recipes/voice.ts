@@ -131,6 +131,33 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
   };
   const keepText = (next: string, old: string) => (next === "" && old !== "" && !clearing ? old : next);
   const keepRows = <T,>(next: T[], given: boolean, old: readonly T[]): readonly T[] => (!given ? old : next.length < old.length && !removing ? old : next);
+  // The model sometimes answers a new ingredient with the whole list instead
+  // of ingredientsAdd, and gets that list wrong ("1 small onion" once replaced
+  // the olive oil row). Take a whole list as written only when the cook
+  // corrected or removed something; otherwise keep every row there and add
+  // the list's new rows, letting it finish only the last row ("diced").
+  const correcting = removing || /\b(actually|instead|make (that|it)|change|wait|scratch|correct|not|no|meant|replace|rather|fix|should be|wrong)\b/i.test(sent.phrase ?? "");
+  const mergeRows = <T,>(next: T[], given: boolean, old: readonly T[], key: (r: T) => string, finishes: (last: T, r: T) => boolean): readonly T[] => {
+    if (!given) return old;
+    if (correcting) return keepRows(next, given, old);
+    const out = [...old];
+    next.forEach((r, i) => {
+      const k = key(r);
+      if (out.some((o) => key(o) === k)) return;
+      const last = out.length - 1;
+      const lastRow = out[last];
+      if (lastRow !== undefined && last === old.length - 1 && finishes(lastRow, r)) {
+        out[last] = r;
+        return;
+      }
+      // A light rewording of a row already there (same place, overlapping words).
+      const same = old[i];
+      if (same && (key(same).includes(k) || k.includes(key(same)))) return;
+      out.push(r);
+    });
+    return out;
+  };
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
   const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.name]));
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, MAX_ROWS) : []);
   const pickedTags = [...new Set(list(f.tags).map((t) => byName.get(str(t, 100).toLowerCase())).filter((t): t is string => !!t))];
@@ -161,14 +188,28 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
         list(v)
           .map((r) => ({ qty: str((r as Record<string, unknown>)?.qty, 100), item: str((r as Record<string, unknown>)?.item, 200) }))
           .filter((r) => r.item || r.qty);
-      return [...keepRows(rows(f.ingredients), "ingredients" in f, sent.form.ingredients), ...rows(f.ingredientsAdd)].slice(0, MAX_ROWS);
+      const merged = mergeRows(
+        rows(f.ingredients),
+        "ingredients" in f,
+        sent.form.ingredients,
+        (r) => words(r.item) || `qty ${words(r.qty)}`,
+        (last, r) => r.item !== last.item && (!words(last.item) || words(r.item).startsWith(words(last.item))),
+      );
+      return [...merged, ...rows(f.ingredientsAdd)].slice(0, MAX_ROWS);
     })(),
     steps: (() => {
       const rows = (v: unknown) =>
         list(v)
           .map((r) => ({ text: str((r as Record<string, unknown>)?.text, 2_000), timerMinutes: minutes((r as Record<string, unknown>)?.timerMinutes) }))
           .filter((r) => r.text);
-      return [...keepRows(rows(f.steps), "steps" in f, sent.form.steps), ...rows(f.stepsAdd)].slice(0, MAX_ROWS);
+      const merged = mergeRows(
+        rows(f.steps),
+        "steps" in f,
+        sent.form.steps,
+        (r) => words(r.text),
+        (last, r) => r.text !== last.text && words(r.text).startsWith(words(last.text)),
+      );
+      return [...merged, ...rows(f.stepsAdd)].slice(0, MAX_ROWS);
     })(),
   };
   const section = a.section === "basics" || a.section === "ingredients" || a.section === "steps" ? a.section : sent.section;

@@ -102,14 +102,15 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
         if (!t) return stop("Sign in to talk a recipe through.");
         try {
           const result = await api.voice(t, { phrase, section: toVoiceSection(s), form: toVoiceForm(d, tg) });
-          let changed = new Set<string>();
-          latest.current.setDraft((current) => {
-            const applied = applyVoiceForm(current, result.form, latest.current.tags);
-            changed = applied.changed;
-            return applied.draft;
-          });
-          latest.current.onChanged?.(changed);
-          latest.current.setSection(fromVoiceSection(result.section));
+          // Apply to the newest draft and keep it in the ref right away: the
+          // next queued phrase is sent before React re-renders, and sending
+          // the older form made later answers undo earlier ones.
+          const applied = applyVoiceForm(latest.current.draft, result.form, latest.current.tags);
+          latest.current.draft = applied.draft;
+          latest.current.setDraft(() => applied.draft);
+          latest.current.onChanged?.(applied.changed);
+          latest.current.section = fromVoiceSection(result.section);
+          latest.current.setSection(latest.current.section);
           if (result.command !== "done") toast(result.heard);
           if (result.command === "done") {
             queue.current = [];
