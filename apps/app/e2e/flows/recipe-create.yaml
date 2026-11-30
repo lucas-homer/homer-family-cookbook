@@ -26,7 +26,14 @@ name: Recipe create, edit, delete
     id: "Makes"
 - inputText: "6"
 - takeScreenshot: recipe-new-basics
-- tapOn: "Ingredients"
+# iPad (900pt and wider) shows all three sections side by side, no tabs.
+- runFlow:
+    when:
+      visible:
+        id: "Ingredients tab"
+    commands:
+      - tapOn:
+          id: "Ingredients tab"
 - tapOn:
     id: "Amount 1"
 - inputText: "1 cup"
@@ -36,7 +43,13 @@ name: Recipe create, edit, delete
 - tapOn: "Add ingredient"
 - inputText: "milk"
 - takeScreenshot: recipe-new-ingredients
-- tapOn: "Steps"
+- runFlow:
+    when:
+      visible:
+        id: "Steps tab"
+    commands:
+      - tapOn:
+          id: "Steps tab"
 - tapOn:
     id: "Step 1"
 - inputText: "Whisk everything together."
