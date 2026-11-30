@@ -15,6 +15,6 @@
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "types": ["./worker-configuration.d.ts", "vite/client", "@cloudflare/vitest-plugin/types"],
-    "paths": { "~/*": ["./src/*"] }
+    "paths": { "~/*": ["./src/*"], "@shared/*": ["./src/lib/*"] }
   }
 }

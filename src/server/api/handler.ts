@@ -15,6 +15,7 @@ import { listFavoriteCategories, listFavorites, setFavorite } from "../favorites
 import { listRecentlyViewed } from "../reads";
 import { readRecipe, searchRecipes } from "../recipes/read";
 import { readRecipeViewerData } from "../recipes/viewer-data";
+import { createRecipe, deleteRecipe, readRecipeForEdit, updateRecipe } from "../recipes/write";
 import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
 
 // JSON API for the iOS app, served at /api/v1/*. It reuses the same Effect
@@ -167,6 +168,48 @@ const routes: ReadonlyArray<{
         const viewer = yield* readRecipeViewerData(user, { recipeId });
         const media = yield* listRecipeMedia(recipe.id);
         return json({ recipe: { ...recipe, media }, viewer: { isFavorite: viewer.isFavorite, canEditRecipe: viewer.canEditRecipe, notes: viewer.notes } });
+      }),
+  },
+  {
+    // Create a recipe. Same body and checks as the website's form; see RecipeInput.
+    method: "POST",
+    pattern: /^recipes$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* createRecipe(user, body), 201);
+      }),
+  },
+  {
+    // Replace a recipe's fields, ingredients and tags. Owner or admin only.
+    method: "PUT",
+    pattern: /^recipes\/([^/]+)$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* updateRecipe(user, { ...body, recipeId }));
+      }),
+  },
+  {
+    method: "DELETE",
+    pattern: /^recipes\/([^/]+)$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        return json(yield* deleteRecipe(user, { recipeId }));
+      }),
+  },
+  {
+    // What the edit screen starts from: raw instructions, saved timers and tag ids.
+    method: "GET",
+    pattern: /^recipes\/([^/]+)\/edit$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const { userId: _owner, ...recipe } = yield* readRecipeForEdit(user, { recipeId });
+        return json({ recipe });
       }),
   },
   {

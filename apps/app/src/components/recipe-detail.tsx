@@ -70,12 +70,15 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
           left={onBack ? <IconButton icon="back" label="Back" onPress={onBack} /> : null}
           right={
             data ? (
-              <IconButton
-                icon="heart"
-                label={isFavorite ? "Remove from favorites" : "Add to favorites"}
-                variant={isFavorite ? "primary" : "glass"}
-                onPress={() => (token ? favorite.mutate(!isFavorite) : router.push("/sign-in"))}
-              />
+              <>
+                {data.viewer.canEditRecipe ? <IconButton icon="edit" label="Edit recipe" onPress={() => router.push(`/edit-recipe/${id}`)} /> : null}
+                <IconButton
+                  icon="heart"
+                  label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  variant={isFavorite ? "primary" : "glass"}
+                  onPress={() => (token ? favorite.mutate(!isFavorite) : router.push("/sign-in"))}
+                />
+              </>
             ) : null
           }
         />

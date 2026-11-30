@@ -37,7 +37,7 @@ export default function Library() {
         right={
           <>
             <IconButton icon="tag" label="Browse by tag" onPress={() => router.push("/tags")} />
-            {user ? <IconButton icon="plus" label="New recipe" /> : null}
+            {user ? <IconButton icon="plus" label="New recipe" onPress={() => router.push("/new-recipe")} /> : null}
           </>
         }
       />

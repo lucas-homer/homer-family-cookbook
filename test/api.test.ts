@@ -98,9 +98,9 @@ describe("API reads", () => {
   it("returns 404 JSON for a missing recipe or route, and 405 for a wrong method", async () => {
     expect(await call("recipes/nope")).toMatchObject({ status: 404, body: { error: "NotFound", entity: "Recipe" } });
     expect((await call("nothing-here")).status).toBe(404);
-    const wrong = await call("recipes", { method: "POST" });
+    const wrong = await call("recipes", { method: "PATCH" });
     expect(wrong.status).toBe(405);
-    expect(wrong.headers.get("Allow")).toBe("GET");
+    expect(wrong.headers.get("Allow")).toBe("GET, POST");
   });
 
   it("narrows a tag page with ?with= and sorts it", async () => {
@@ -184,5 +184,70 @@ describe("API password reset", () => {
       expect(res).toMatchObject({ status: 202, body: { ok: true } });
     }
     expect((await call("auth/password-reset", { method: "POST", body: JSON.stringify({ email: "nope" }) })).status).toBe(400);
+  });
+});
+
+describe("API recipe writes", () => {
+  const recipe = {
+    title: "Spoon Bread",
+    servings: "6",
+    background: "From Aunt May",
+    instructions: "Mix it all.\n\nBake 30 minutes.",
+    categoryIds: ["api-breads", "api-xmas"],
+    ingredients: [{ name: "cornmeal", quantity: "1 cup" }, { name: "milk", quantity: "" }],
+    stepTimers: [[], [1800]],
+  };
+
+  it("needs a token", async () => {
+    expect((await call("recipes", { method: "POST", body: JSON.stringify(recipe) })).status).toBe(401);
+  });
+
+  it("creates, reads for edit, updates and deletes a recipe", async () => {
+    const { body } = await signIn();
+    const token = body!.token;
+    const created = await call("recipes", { method: "POST", token, body: JSON.stringify(recipe) });
+    expect(created.status).toBe(201);
+    const id = created.body!.id as string;
+
+    const edit = await call(`recipes/${id}/edit`, { token });
+    expect(edit.status).toBe(200);
+    expect(edit.body?.recipe).toMatchObject({
+      id,
+      title: "Spoon Bread",
+      instructions: recipe.instructions,
+      stepTimers: [[], [1800]],
+      ingredients: [{ name: "cornmeal", quantity: "1 cup" }, { name: "milk", quantity: null }],
+    });
+    expect(edit.body?.recipe).not.toHaveProperty("userId");
+    expect([...edit.body!.recipe.categoryIds].sort()).toEqual(["api-breads", "api-xmas"]);
+
+    const updated = await call(`recipes/${id}`, { method: "PUT", token, body: JSON.stringify({ ...recipe, title: "Spoonbread" }) });
+    expect(updated).toMatchObject({ status: 200, body: { id } });
+    expect((await call(`recipes/${id}`)).body?.recipe.title).toBe("Spoonbread");
+
+    expect((await call(`recipes/${id}`, { method: "DELETE", token })).status).toBe(200);
+    expect((await call(`recipes/${id}`)).status).toBe(404);
+  });
+
+  it("returns field errors, including a missing Course tag", async () => {
+    const { body } = await signIn();
+    const res = await call("recipes", {
+      method: "POST",
+      token: body!.token,
+      body: JSON.stringify({ ...recipe, title: "", categoryIds: ["api-xmas"] }),
+    });
+    expect(res.status).toBe(400);
+    expect(res.body?.fieldErrors.title).toBe("Title required");
+    const noCourse = await call("recipes", { method: "POST", token: body!.token, body: JSON.stringify({ ...recipe, categoryIds: ["api-xmas"] }) });
+    expect(noCourse.body?.fieldErrors.categoryIds).toBe("Pick at least one Course tag");
+  });
+
+  it("won't let someone else edit, read for edit or delete a recipe", async () => {
+    const { body } = await signIn();
+    const token = body!.token;
+    expect((await call("recipes/api-2/edit", { token })).status).toBe(403);
+    expect((await call("recipes/api-2", { method: "PUT", token, body: JSON.stringify(recipe) })).status).toBe(403);
+    expect((await call("recipes/api-2", { method: "DELETE", token })).status).toBe(403);
+    expect((await call("recipes/api-2")).body?.recipe.title).toBe("apple cake");
   });
 });

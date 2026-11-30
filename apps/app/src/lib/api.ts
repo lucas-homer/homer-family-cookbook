@@ -73,6 +73,29 @@ export interface RecipeResponse {
   recipe: Recipe;
   viewer: { isFavorite: boolean; canEditRecipe: boolean; notes: RecipeNote[] };
 }
+/** What POST /recipes and PUT /recipes/:id take (RecipeInput in src/server/recipes/write.ts). */
+export interface RecipeInput {
+  title: string;
+  servings: string;
+  background: string;
+  /** Steps, one per line. */
+  instructions: string;
+  categoryIds: string[];
+  ingredients: { name: string; quantity: string }[];
+  /** Seconds per timer, one list per line of `instructions`. */
+  stepTimers: number[][];
+}
+/** GET /recipes/:id/edit: the recipe as stored, for the edit screen. */
+export interface RecipeForEdit {
+  id: string;
+  title: string;
+  instructions: string;
+  stepTimers: number[][] | null;
+  servings: string | null;
+  background: string | null;
+  ingredients: { name: string; quantity: string | null }[];
+  categoryIds: string[];
+}
 export interface TagPage {
   category: ApiTag;
   selected: ApiTag[];
@@ -161,6 +184,11 @@ export const api = {
   recentlyViewed: (token: string) => request<{ recipes: RecipeSummary[] }>("recently-viewed", { token }),
   deleteMedia: (token: string, recipeId: string, mediaId: string) =>
     request<{ id: string }>(`recipes/${encodeURIComponent(recipeId)}/media/${encodeURIComponent(mediaId)}`, { method: "DELETE", token }),
+  recipeForEdit: (token: string, id: string) => request<{ recipe: RecipeForEdit }>(`recipes/${encodeURIComponent(id)}/edit`, { token }),
+  createRecipe: (token: string, body: RecipeInput) => request<{ id: string }>("recipes", { method: "POST", token, body }),
+  updateRecipe: (token: string, id: string, body: RecipeInput) =>
+    request<{ id: string }>(`recipes/${encodeURIComponent(id)}`, { method: "PUT", token, body }),
+  deleteRecipe: (token: string, id: string) => request<{ id: string }>(`recipes/${encodeURIComponent(id)}`, { method: "DELETE", token }),
   setFavorite: (token: string, recipeId: string, favorite: boolean) =>
     request<{ recipeId: string; favorite: boolean }>(`favorites/${encodeURIComponent(recipeId)}`, { method: "PUT", token, body: { favorite } }),
 };
