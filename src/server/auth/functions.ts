@@ -98,6 +98,7 @@ export interface CreateInviteData {
   readonly email: string;
   readonly role: Role;
   readonly expiresInDays: number;
+  readonly maxUses?: number;
 }
 
 export const createInviteFn = createServerFn({ method: "POST" })

@@ -4,7 +4,7 @@ import type { SqlError } from "effect/sql/SqlError";
 import { InvalidInput } from "../errors";
 import { decodeInput, Id, OptionalText, Text, emptyToNull } from "../input";
 import type { SessionUser } from "./current-user";
-import { INVITE_MAX_DAYS, createInvite, redeemInvite, revokeInvite } from "./invites";
+import { INVITE_MAX_DAYS, INVITE_MAX_USES, createInvite, redeemInvite, revokeInvite } from "./invites";
 import { authenticate, checkNewPassword } from "./password";
 import { safeRedirectTo } from "./redirect";
 
@@ -89,17 +89,27 @@ const CreateInviteInput = Schema.Struct({
     Schema.isInt({ message: "Whole days only" }),
     Schema.isBetween({ minimum: 1, maximum: INVITE_MAX_DAYS }, { message: `Between 1 and ${INVITE_MAX_DAYS} days` }),
   ),
+  // How many people can use the link. Missing means 1 (a one-person invite).
+  maxUses: Schema.optional(
+    Schema.Number.check(
+      Schema.isInt({ message: "Whole numbers only" }),
+      Schema.isBetween({ minimum: 1, maximum: INVITE_MAX_USES }, { message: `Between 1 and ${INVITE_MAX_USES} people` }),
+    ),
+  ),
 });
 
 export const createInviteFor = (admin: SessionUser, input: unknown) =>
   Effect.gen(function* () {
     const fields = yield* decodeInput(CreateInviteInput)(input);
-    return yield* createInvite({
-      email: emptyToNull(fields.email),
-      role: fields.role,
-      expiresInDays: fields.expiresInDays,
-      createdBy: admin.id,
-    });
+    const email = emptyToNull(fields.email);
+    const maxUses = fields.maxUses ?? 1;
+    if (maxUses > 1 && email !== null) {
+      return yield* invalid({ email: "A link for several people can't be locked to one email" });
+    }
+    if (maxUses > 1 && fields.role !== "MEMBER") {
+      return yield* invalid({ role: "A link for several people can only make members" });
+    }
+    return yield* createInvite({ email, role: fields.role, expiresInDays: fields.expiresInDays, createdBy: admin.id, maxUses });
   });
 
 export const revokeInviteById = (input: unknown) =>

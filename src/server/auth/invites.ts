@@ -6,13 +6,17 @@ import type { SessionUser } from "./current-user";
 import { hashPassword, normalizeEmail } from "./password";
 import { generateToken, hashToken, isTokenShaped } from "./tokens";
 
-// Invite-only signup. An admin creates an invite and shares the one-time link
+// Invite-only signup. An admin creates an invite and shares the link
 // /join/<token>; only the token's SHA-256 is stored in `invites.token_hash`.
-// Revoking an unused invite sets its expiry to now, so it reads as expired.
+// Most invites work once. A shared link (max_uses > 1, never locked to an
+// email, members only) works for up to max_uses people until it expires.
+// used_at is set once the invite is used up. Revoking an open invite sets its
+// expiry to the past, so it reads as expired.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const INVITE_DEFAULT_DAYS = 14;
 export const INVITE_MAX_DAYS = 90;
+export const INVITE_MAX_USES = 100;
 
 export type Role = "ADMIN" | "MEMBER";
 export type InviteStatus = "pending" | "used" | "expired";
@@ -38,6 +42,8 @@ export interface InviteSummary {
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly usedAt: string | null;
+  readonly maxUses: number;
+  readonly useCount: number;
   readonly createdByName: string | null;
   readonly usedByName: string | null;
 }
@@ -66,6 +72,7 @@ export const createInvite = (input: {
   readonly role: Role;
   readonly expiresInDays: number;
   readonly createdBy: string;
+  readonly maxUses?: number;
 }): Effect.Effect<CreatedInvite, SqlError, SqlClient> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient;
@@ -76,9 +83,14 @@ export const createInvite = (input: {
     const expiresAt = new Date(now + input.expiresInDays * DAY_MS).toISOString();
     const email = input.email === null ? null : normalizeEmail(input.email);
 
+    const maxUses = input.maxUses ?? 1;
+    if (maxUses > 1 && (email !== null || input.role !== "MEMBER")) {
+      return yield* Effect.die(new Error("A shared invite must be for members and not locked to an email"));
+    }
+
     yield* sql`
-      INSERT INTO invites (id, token_hash, email, role, created_by, expires_at)
-      VALUES (${id}, ${tokenHash}, ${email}, ${input.role}, ${input.createdBy}, ${expiresAt})`;
+      INSERT INTO invites (id, token_hash, email, role, created_by, expires_at, max_uses)
+      VALUES (${id}, ${tokenHash}, ${email}, ${input.role}, ${input.createdBy}, ${expiresAt}, ${maxUses})`;
     return { id, token, expiresAt };
   });
 
@@ -86,7 +98,7 @@ export const listInvites: Effect.Effect<ReadonlyArray<InviteSummary>, SqlError, 
   const sql = yield* SqlClient;
   const now = yield* nowIso;
   const rows = yield* sql<Omit<InviteSummary, "status">>`
-    SELECT i.id, i.email, i.role, i.created_at, i.expires_at, i.used_at,
+    SELECT i.id, i.email, i.role, i.created_at, i.expires_at, i.used_at, i.max_uses, i.use_count,
            trim(c.first_name || ' ' || coalesce(c.last_name, '')) AS created_by_name,
            trim(u.first_name || ' ' || coalesce(u.last_name, '')) AS used_by_name
     FROM invites i
@@ -141,13 +153,14 @@ export interface RedeemInput {
   readonly password: string;
 }
 
-// Creates the user and consumes the invite in a single D1 batch (atomic: all
-// statements commit or none do). The INSERT only selects a row while the invite
-// is unused, unexpired and matches any email lock; the UPDATE then marks it
-// used by exactly that new user. D1 runs batches one at a time, so of two
-// concurrent redemptions only the first sees an open invite; the second inserts
-// nothing and updates nothing. A duplicate email aborts the whole batch, which
-// leaves the invite unused.
+// Creates the user and takes one place on the invite in a single D1 batch
+// (atomic: all statements commit or none do). The INSERT only selects a row
+// while the invite has a place left, is unexpired and matches any email lock;
+// the UPDATE then counts the use (marking the invite used up when it was the
+// last place) and invite_uses records who joined. D1 runs batches one at a
+// time, so when two people race for the last place only the first sees an open
+// invite; the second inserts nothing and updates nothing. A duplicate email
+// aborts the whole batch, which leaves the invite untouched.
 export const redeemInvite = (
   input: RedeemInput,
 ): Effect.Effect<SessionUser, InviteUnavailable | EmailTaken | SqlError, D1Client> =>
@@ -174,14 +187,21 @@ export const redeemInvite = (
           INSERT INTO users (id, email, role, first_name, last_name, password_hash, created_at, updated_at)
           SELECT ${userId}, ${email}, role, ${input.firstName}, ${input.lastName}, ${passwordHash}, ${now}, ${now}
           FROM invites
-          WHERE token_hash = ${tokenHash} AND used_at IS NULL
+          WHERE token_hash = ${tokenHash} AND used_at IS NULL AND use_count < max_uses
             AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
             AND (email IS NULL OR email = ${email})`,
         db<{ readonly id: string }>`
-          UPDATE invites SET used_at = ${now}, used_by = ${userId}
-          WHERE token_hash = ${tokenHash} AND used_at IS NULL
+          UPDATE invites SET
+            use_count = use_count + 1,
+            used_at = CASE WHEN use_count + 1 >= max_uses THEN ${now} ELSE NULL END,
+            used_by = CASE WHEN max_uses = 1 THEN ${userId} ELSE NULL END
+          WHERE token_hash = ${tokenHash} AND used_at IS NULL AND use_count < max_uses
             AND EXISTS (SELECT 1 FROM users WHERE id = ${userId})
           RETURNING id`,
+        db`
+          INSERT INTO invite_uses (invite_id, user_id, used_at)
+          SELECT id, ${userId}, ${now} FROM invites
+          WHERE token_hash = ${tokenHash} AND EXISTS (SELECT 1 FROM users WHERE id = ${userId})`,
       ])
       .pipe(
         Effect.catchIf(isUniqueEmailViolation, () => Effect.fail(new EmailTaken())),
