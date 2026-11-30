@@ -98,6 +98,15 @@ describe("talk it through", () => {
     expect(out.form).toEqual({ ...sent.form, ingredients: [{ qty: "1 cup", item: "flour" }, { qty: "2", item: "eggs" }] });
   });
 
+  it("adds new ingredient and step rows after the ones already there", () => {
+    const sent = { section: "ingredients" as const, form: { ...blank, ingredients: [{ qty: "2 cups", item: "flour" }], steps: [{ text: "Mix.", timerMinutes: null }] } };
+    const out = cleanAnswer({ form: { ingredientsAdd: [{ qty: "1 ½ cups", item: "milk" }], stepsAdd: [{ text: "Bake.", timerMinutes: 20 }] } }, sent, []);
+    expect(out.form.ingredients).toEqual([{ qty: "2 cups", item: "flour" }, { qty: "1 ½ cups", item: "milk" }]);
+    expect(out.form.steps).toEqual([{ text: "Mix.", timerMinutes: null }, { text: "Bake.", timerMinutes: 20 }]);
+    const fixed = cleanAnswer({ form: { ingredients: [{ qty: "2 cups", item: "bread flour" }] } }, sent, []);
+    expect(fixed.form.ingredients).toEqual([{ qty: "2 cups", item: "bread flour" }]);
+  });
+
   it("adds and removes tags without dropping the others", () => {
     const tags = [{ name: "Breads" }, { name: "Christmas" }, { name: "Desserts" }];
     const sent = { section: "basics" as const, form: { ...blank, tags: ["Desserts", "Christmas"] } };

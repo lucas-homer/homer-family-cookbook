@@ -39,6 +39,9 @@ export type VoiceResult = {
   heard: string;
 };
 
+const INGREDIENT_ROWS = { type: "array", items: { type: "object", properties: { qty: { type: "string" }, item: { type: "string" } }, required: ["qty", "item"] } };
+const STEP_ROWS = { type: "array", items: { type: "object", properties: { text: { type: "string" }, timerMinutes: { type: ["number", "null"] } }, required: ["text", "timerMinutes"] } };
+
 // What the model must answer. Kept small: Workers AI checks it in JSON mode.
 const ANSWER_SCHEMA = {
   type: "object",
@@ -52,11 +55,10 @@ const ANSWER_SCHEMA = {
         makes: { type: "string" },
         story: { type: "string" },
         storyAdd: { type: "string" },
-        ingredients: { type: "array", items: { type: "object", properties: { qty: { type: "string" }, item: { type: "string" } }, required: ["qty", "item"] } },
-        steps: {
-          type: "array",
-          items: { type: "object", properties: { text: { type: "string" }, timerMinutes: { type: ["number", "null"] } }, required: ["text", "timerMinutes"] },
-        },
+        ingredients: INGREDIENT_ROWS,
+        ingredientsAdd: INGREDIENT_ROWS,
+        steps: STEP_ROWS,
+        stepsAdd: STEP_ROWS,
       },
     },
     section: { type: "string", enum: ["basics", "ingredients", "steps"] },
@@ -80,8 +82,10 @@ Rules:
 - Tags: never send the tag list. Send "tagsAdd" (tags to add) and "tagsRemove" (tags to take off); the app keeps every other tag. A recipe can have many tags: add every tag the cook names, several at once if they say several.
 - Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says the tag's name or a clear synonym (never guess a Holiday, Ingredient or person tag from the title).
 - Tag corrections: "not Desserts, Breads" or "take off Christmas" → tagsRemove the wrong one, tagsAdd the right one. "Remove all the tags" → tagsRemove every current tag.
-- Ingredients: list of {qty, item}. Normalize amounts: "2 cups", "1 tbsp", "¾ cup", "3 lb", "" when none (e.g. salt and pepper). One ingredient per entry; split lists. item is short text like "cold butter, cubed".
-- Steps: list of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Keep times in text as said, ranges too ("bake 20 to 25 minutes"). Oven temps as "450°F".
+- Lists grow: put new rows in "ingredientsAdd" / "stepsAdd" (only the new rows) and the app adds them to the end. Send the whole "ingredients" or "steps" list only to change or remove rows already there.
+- Ingredients: rows of {qty, item}. qty is every amount the cook said, written short: "2 cups", "1 tbsp", "1 ½ cups", "¾ cup", "3 lb", "2 to 3", "1 (14-ounce) can", "" only when no amount was said (e.g. salt and pepper). Never drop or round an amount. item is the ingredient with its prep words, as said: "cold butter, cubed", "large eggs, beaten". One ingredient per row; split lists.
+- Speech arrives in pieces, so a phrase may finish the last row: if the last ingredient has an amount but no item, or the phrase starts mid-ingredient ("of flour", "chopped"), complete that row (send the whole list) instead of adding a new one.
+- Steps: rows of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Keep times in text as said, ranges too ("bake 20 to 25 minutes"). Oven temps as "450°F".
 - Corrections ("actually", "wait, no", "make that", "scratch that") change the earlier value instead of adding a new one.
 - Commands: "next" moves basics → ingredients → steps. "next step" while in steps just means the following words are a new step (no command). "go back to X" moves to that section (command "back"). "that's it" / "done" / "we're done" finishes (command "done"). Return the command and the resulting section.
 - Put new ingredients and steps in the section the cook is in, unless the phrase clearly belongs elsewhere.
@@ -91,7 +95,7 @@ Rules:
 Course tags: ${courses.join(", ") || "(none)"}
 Other tags: ${others.join(", ") || "(none)"}
 
-Reply with only JSON, e.g. {"form":{"ingredients":[{"qty":"2 cups","item":"flour"}]},"section":"ingredients","command":null,"heard":"Added flour"}`;
+Reply with only JSON, e.g. {"form":{"ingredientsAdd":[{"qty":"2 cups","item":"flour"}]},"section":"ingredients","command":null,"heard":"Added flour"}`;
   const user = `Current section: ${input.section}
 Current form (JSON):
 ${JSON.stringify(input.form)}
@@ -131,18 +135,20 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
       const add = str(f.storyAdd, 10_000);
       return add ? [base, add].filter(Boolean).join(" ").slice(0, 10_000) : base;
     })(),
-    ingredients:
-      "ingredients" in f
-        ? list(f.ingredients)
-            .map((r) => ({ qty: str((r as Record<string, unknown>)?.qty, 100), item: str((r as Record<string, unknown>)?.item, 200) }))
-            .filter((r) => r.item || r.qty)
-        : sent.form.ingredients,
-    steps:
-      "steps" in f
-        ? list(f.steps)
-            .map((r) => ({ text: str((r as Record<string, unknown>)?.text, 2_000), timerMinutes: minutes((r as Record<string, unknown>)?.timerMinutes) }))
-            .filter((r) => r.text)
-        : sent.form.steps,
+    ingredients: (() => {
+      const rows = (v: unknown) =>
+        list(v)
+          .map((r) => ({ qty: str((r as Record<string, unknown>)?.qty, 100), item: str((r as Record<string, unknown>)?.item, 200) }))
+          .filter((r) => r.item || r.qty);
+      return [...("ingredients" in f ? rows(f.ingredients) : sent.form.ingredients), ...rows(f.ingredientsAdd)].slice(0, MAX_ROWS);
+    })(),
+    steps: (() => {
+      const rows = (v: unknown) =>
+        list(v)
+          .map((r) => ({ text: str((r as Record<string, unknown>)?.text, 2_000), timerMinutes: minutes((r as Record<string, unknown>)?.timerMinutes) }))
+          .filter((r) => r.text);
+      return [...("steps" in f ? rows(f.steps) : sent.form.steps), ...rows(f.stepsAdd)].slice(0, MAX_ROWS);
+    })(),
   };
   const section = a.section === "basics" || a.section === "ingredients" || a.section === "steps" ? a.section : sent.section;
   const command = a.command === "next" || a.command === "back" || a.command === "done" ? a.command : null;
@@ -184,5 +190,7 @@ export const applyVoicePhrase = (_user: SessionUser, input: unknown, ask: AskJso
     const sql = yield* SqlClient;
     const tags = yield* sql<{ name: string; tagGroup: string }>`SELECT name, tag_group FROM categories ORDER BY name COLLATE NOCASE`;
     const answer = yield* ask({ messages: voicePrompt(sent, tags), schema: ANSWER_SCHEMA });
+    // For tuning the prompt from real use: what was heard and what the model did with it.
+    console.log("voice phrase", JSON.stringify({ section: sent.section, phrase: sent.phrase, answer }));
     return cleanAnswer(answer, sent, tags);
   });
