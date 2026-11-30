@@ -34,5 +34,7 @@
   // Recipe photos and videos (src/server/media.ts). Private bucket: files are
   // served through GET /api/v1/media/:id, never a public bucket URL.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "homer-family-cookbook-media" }],
+  // Workers AI (src/server/ai.ts): "Talk it through" on the recipe form.
+  "ai": { "binding": "AI", "remote": true },
   // Secrets (set with `wrangler secret put`, never committed): none yet.
 }

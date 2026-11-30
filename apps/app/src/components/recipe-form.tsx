@@ -46,9 +46,13 @@ type FormProps = {
   footer?: React.ReactNode;
   /** Room to leave at the bottom, e.g. for the voice bar. */
   bottomInset?: number;
+  /** Fields (by name) and rows (by key) just filled by voice: butter until they fade. */
+  fresh?: ReadonlySet<string>;
 };
 
-export function RecipeForm({ draft, setDraft, section, onSection, errors, photos, footer, bottomInset = 0 }: FormProps) {
+const NONE: ReadonlySet<string> = new Set();
+
+export function RecipeForm({ draft, setDraft, section, onSection, errors, photos, footer, bottomInset = 0, fresh = NONE }: FormProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= WIDE_FORM_MIN_WIDTH;
@@ -56,9 +60,9 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
   const bottom = insets.bottom + 40 + bottomInset;
 
   const parts: Record<Section, React.ReactNode> = {
-    Basics: <BasicsSection draft={draft} setDraft={setDraft} errors={errors} photos={photos} />,
-    Ingredients: <IngredientsSection draft={draft} setDraft={setDraft} errors={errors} />,
-    Steps: <StepsSection draft={draft} setDraft={setDraft} errors={errors} />,
+    Basics: <BasicsSection draft={draft} setDraft={setDraft} errors={errors} photos={photos} fresh={fresh} />,
+    Ingredients: <IngredientsSection draft={draft} setDraft={setDraft} errors={errors} fresh={fresh} />,
+    Steps: <StepsSection draft={draft} setDraft={setDraft} errors={errors} fresh={fresh} />,
   };
 
   if (wide) {
@@ -110,7 +114,7 @@ function sectionFor(field: string): Section {
 
 // ---------- Basics ----------
 
-function BasicsSection({ draft, setDraft, errors, photos }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string>; photos?: React.ReactNode }) {
+function BasicsSection({ draft, setDraft, errors, photos, fresh }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string>; photos?: React.ReactNode; fresh: ReadonlySet<string> }) {
   const tags = useTags();
   const [picking, setPicking] = React.useState(false);
   const all = tags.data ?? [];
@@ -129,6 +133,7 @@ function BasicsSection({ draft, setDraft, errors, photos }: { draft: Draft; setD
         placeholder="Recipe name"
         value={draft.title}
         onChangeText={(title) => setDraft((d) => ({ ...d, title }))}
+        tone={fresh.has("title") ? "heard" : "default"}
         error={errors.title}
         autoCapitalize="words"
         returnKeyType="next"
@@ -146,6 +151,7 @@ function BasicsSection({ draft, setDraft, errors, photos }: { draft: Draft; setD
         placeholder="e.g. 12, or 6 to 8 servings"
         value={draft.servings}
         onChangeText={(servings) => setDraft((d) => ({ ...d, servings }))}
+        tone={fresh.has("servings") ? "heard" : "default"}
         error={errors.servings}
       />
       <TextField
@@ -154,6 +160,7 @@ function BasicsSection({ draft, setDraft, errors, photos }: { draft: Draft; setD
         multiline
         value={draft.background}
         onChangeText={(background) => setDraft((d) => ({ ...d, background }))}
+        tone={fresh.has("background") ? "heard" : "default"}
         error={errors.background}
       />
       <TagSheet visible={picking} tags={all} selected={new Set(draft.categoryIds)} onToggle={toggle} onDone={() => setPicking(false)} />
@@ -236,7 +243,7 @@ export function PendingPhotos({ assets, onChange }: { assets: ImagePicker.ImageP
 
 // ---------- Ingredients ----------
 
-function IngredientsSection({ draft, setDraft, errors }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string> }) {
+function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string>; fresh: ReadonlySet<string> }) {
   const [focusKey, setFocusKey] = React.useState<string | null>(null);
   const update = (key: string, patch: Partial<DraftIngredient>) =>
     setDraft((d) => ({ ...d, ingredients: d.ingredients.map((i) => (i.key === key ? { ...i, ...patch } : i)) }));
@@ -285,7 +292,7 @@ function IngredientsSection({ draft, setDraft, errors }: { draft: Draft; setDraf
               ...(i < draft.ingredients.length - 1 ? [{ label: "Move down", icon: "chevronDown" as const, tone: "neutral" as const, onPress: () => move(i, 1) }] : []),
             ]}
           >
-            <View className={cn("min-h-[52px] flex-row items-center gap-2 px-3", i > 0 && "border-t border-border/10")}>
+            <View className={cn("min-h-[52px] flex-row items-center gap-2 px-3", i > 0 && "border-t border-border/10", fresh.has(row.key) && "bg-accent/20")}>
               <PlainInput
                 label={`Amount ${i + 1}`}
                 placeholder="2 cups"
@@ -351,7 +358,7 @@ function PlainInput({ label, className, ...props }: React.ComponentProps<typeof 
 
 // ---------- Steps ----------
 
-function StepsSection({ draft, setDraft, errors }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string> }) {
+function StepsSection({ draft, setDraft, errors, fresh }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string>; fresh: ReadonlySet<string> }) {
   const [focusKey, setFocusKey] = React.useState<string | null>(null);
   const update = (key: string, patch: Partial<DraftStep>) =>
     setDraft((d) => ({ ...d, steps: d.steps.map((s) => (s.key === key ? { ...s, ...patch } : s)) }));
@@ -400,7 +407,7 @@ function StepsSection({ draft, setDraft, errors }: { draft: Draft; setDraft: Set
               ...(i < draft.steps.length - 1 ? [{ label: "Move down", icon: "chevronDown" as const, tone: "neutral" as const, onPress: () => move(i, 1) }] : []),
             ]}
           >
-            <View className={cn("flex-row gap-3 p-3", i > 0 && "border-t border-border/10")}>
+            <View className={cn("flex-row gap-3 p-3", i > 0 && "border-t border-border/10", fresh.has(step.key) && "bg-accent/15")}>
               <View className="mt-2 h-[26px] w-[26px] items-center justify-center rounded-full bg-primary">
                 <Text className="text-footnote font-bold text-primary-foreground">{i + 1}</Text>
               </View>

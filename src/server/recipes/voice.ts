@@ -1,0 +1,144 @@
+import { Effect, Schema } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import type { AskJson, ChatMessage } from "../ai";
+import type { SessionUser } from "../auth/current-user";
+import { decodeInput } from "../input";
+
+// "Talk it through": the app hears one phrase at a time and sends it here with
+// the form so far. A model applies the phrase to the form and says which
+// section the cook is in now. The prompt is the one tried in the Voice Recipe
+// Lab. Nothing is saved: the app shows the result, and the cook saves it.
+
+export const MAX_PHRASE = 1_000;
+const MAX_ROWS = 100;
+
+const Str = (max: number) => Schema.String.check(Schema.isMaxLength(max));
+const Section = Schema.Literals(["basics", "ingredients", "steps"]);
+export type VoiceSection = typeof Section.Type;
+
+const VoiceForm = Schema.Struct({
+  title: Str(200),
+  tags: Schema.Array(Str(100)).check(Schema.isMaxLength(40)),
+  makes: Str(100),
+  story: Str(10_000),
+  ingredients: Schema.Array(Schema.Struct({ qty: Str(100), item: Str(200) })).check(Schema.isMaxLength(MAX_ROWS)),
+  steps: Schema.Array(Schema.Struct({ text: Str(2_000), timerMinutes: Schema.NullOr(Schema.Number) })).check(Schema.isMaxLength(MAX_ROWS)),
+});
+export type VoiceForm = typeof VoiceForm.Type;
+
+const VoiceInput = Schema.Struct({
+  phrase: Schema.Trim.check(Schema.isMinLength(1, { message: "Say something first" }), Schema.isMaxLength(MAX_PHRASE)),
+  section: Section,
+  form: VoiceForm,
+});
+
+export type VoiceResult = {
+  form: VoiceForm;
+  section: VoiceSection;
+  command: "next" | "back" | "done" | null;
+  heard: string;
+};
+
+// What the model must answer. Kept small: Workers AI checks it in JSON mode.
+const ANSWER_SCHEMA = {
+  type: "object",
+  properties: {
+    form: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        tags: { type: "array", items: { type: "string" } },
+        makes: { type: "string" },
+        story: { type: "string" },
+        ingredients: { type: "array", items: { type: "object", properties: { qty: { type: "string" }, item: { type: "string" } }, required: ["qty", "item"] } },
+        steps: {
+          type: "array",
+          items: { type: "object", properties: { text: { type: "string" }, timerMinutes: { type: ["number", "null"] } }, required: ["text", "timerMinutes"] },
+        },
+      },
+      required: ["title", "tags", "makes", "story", "ingredients", "steps"],
+    },
+    section: { type: "string", enum: ["basics", "ingredients", "steps"] },
+    command: { type: ["string", "null"], enum: ["next", "back", "done", null] },
+    heard: { type: "string" },
+  },
+  required: ["form", "section", "command", "heard"],
+};
+
+export function voicePrompt(input: { phrase: string; section: VoiceSection; form: VoiceForm }, tags: ReadonlyArray<{ name: string; tagGroup: string }>): ChatMessage[] {
+  const courses = tags.filter((t) => t.tagGroup === "course").map((t) => t.name);
+  const others = tags.filter((t) => t.tagGroup !== "course").map((t) => t.name);
+  const system = `You turn what a home cook says out loud into updates to a recipe form in a family cookbook app. The cook talks one phrase at a time while the app listens.
+
+Rules:
+- Apply the phrase to the form. Keep everything already there unless the phrase changes or removes it.
+- Basics: title (Title Case), tags (only names from the lists below, spelled exactly), makes (servings or count as short text, e.g. "16" or "6 to 8 servings"), story (the cook's words about where the recipe came from, lightly cleaned of ums, first person kept).
+- Every recipe needs at least one Course tag. Pick the Course the cook names or clearly means (a bread → Breads). Add other tags only when the cook says them.
+- Ingredients: list of {qty, item}. Normalize amounts: "2 cups", "1 tbsp", "¾ cup", "3 lb", "" when none (e.g. salt and pepper). One ingredient per entry; split lists. item is short text like "cold butter, cubed".
+- Steps: list of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Oven temps as "450°F".
+- Corrections ("actually", "wait, no", "make that", "scratch that") change the earlier value instead of adding a new one.
+- Commands: "next" moves basics → ingredients → steps. "next step" while in steps just means the following words are a new step (no command). "go back to X" moves to that section (command "back"). "that's it" / "done" / "we're done" finishes (command "done"). Return the command and the resulting section.
+- Put new ingredients and steps in the section the cook is in, unless the phrase clearly belongs elsewhere.
+- Ignore filler words. Never invent details the cook did not say.
+- heard: a few words on what changed, e.g. "Added 3 ingredients".
+
+Course tags: ${courses.join(", ") || "(none)"}
+Other tags: ${others.join(", ") || "(none)"}
+
+Reply with only JSON: {"form":{"title":"","tags":[],"makes":"","story":"","ingredients":[{"qty":"","item":""}],"steps":[{"text":"","timerMinutes":null}]},"section":"basics|ingredients|steps","command":null,"heard":""}`;
+  const user = `Current section: ${input.section}
+Current form (JSON):
+${JSON.stringify(input.form)}
+
+New phrase the cook just said:
+"""${input.phrase}"""`;
+  return [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+}
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : v == null ? "" : String(v).slice(0, max));
+
+/** The model's answer, made safe: only known tags, sane timers, known sections. Falls back to the form as sent. */
+export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form: VoiceForm }, tags: ReadonlyArray<{ name: string }>): VoiceResult {
+  const a = (answer ?? {}) as Record<string, unknown>;
+  const f = (a.form ?? {}) as Record<string, unknown>;
+  const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.name]));
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, MAX_ROWS) : []);
+  const pickedTags = [...new Set(list(f.tags).map((t) => byName.get(str(t, 100).toLowerCase())).filter((t): t is string => !!t))];
+  const minutes = (v: unknown) => {
+    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+    return Number.isFinite(n) && n > 0 && n <= 24 * 60 ? Math.round(n * 60) / 60 : null;
+  };
+  const form: VoiceForm = {
+    title: "title" in f ? str(f.title, 200) : sent.form.title,
+    tags: "tags" in f ? pickedTags : sent.form.tags,
+    makes: "makes" in f ? str(f.makes, 100) : sent.form.makes,
+    story: "story" in f ? str(f.story, 10_000) : sent.form.story,
+    ingredients:
+      "ingredients" in f
+        ? list(f.ingredients)
+            .map((r) => ({ qty: str((r as Record<string, unknown>)?.qty, 100), item: str((r as Record<string, unknown>)?.item, 200) }))
+            .filter((r) => r.item || r.qty)
+        : sent.form.ingredients,
+    steps:
+      "steps" in f
+        ? list(f.steps)
+            .map((r) => ({ text: str((r as Record<string, unknown>)?.text, 2_000), timerMinutes: minutes((r as Record<string, unknown>)?.timerMinutes) }))
+            .filter((r) => r.text)
+        : sent.form.steps,
+  };
+  const section = a.section === "basics" || a.section === "ingredients" || a.section === "steps" ? a.section : sent.section;
+  const command = a.command === "next" || a.command === "back" || a.command === "done" ? a.command : null;
+  return { form, section, command, heard: str(a.heard, 200) || "Updated" };
+}
+
+export const applyVoicePhrase = (_user: SessionUser, input: unknown, ask: AskJson) =>
+  Effect.gen(function* () {
+    const sent = yield* decodeInput(VoiceInput)(input);
+    const sql = yield* SqlClient;
+    const tags = yield* sql<{ name: string; tagGroup: string }>`SELECT name, tag_group FROM categories ORDER BY name COLLATE NOCASE`;
+    const answer = yield* ask({ messages: voicePrompt(sent, tags), schema: ANSWER_SCHEMA });
+    return cleanAnswer(answer, sent, tags);
+  });
