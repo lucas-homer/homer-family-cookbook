@@ -98,6 +98,13 @@ describe("talk it through", () => {
     expect(out.form).toEqual({ ...sent.form, ingredients: [{ qty: "1 cup", item: "flour" }, { qty: "2", item: "eggs" }] });
   });
 
+  it("adds storyAdd to the end of the story", () => {
+    const sent = { section: "basics" as const, form: { ...blank, story: "Grandma made these." } };
+    expect(cleanAnswer({ form: { storyAdd: "Every Sunday." }, section: "basics" }, sent, []).form.story).toBe("Grandma made these. Every Sunday.");
+    expect(cleanAnswer({ form: { story: "Mom made these.", storyAdd: "" }, section: "basics" }, sent, []).form.story).toBe("Mom made these.");
+    expect(cleanAnswer({ form: { storyAdd: "From the NYT." }, section: "basics" }, { ...sent, form: blank }, []).form.story).toBe("From the NYT.");
+  });
+
   it("builds a prompt with the section and form", () => {
     const [, user] = voicePrompt({ phrase: "next", section: "ingredients", form: blank }, []);
     expect(user!.content).toContain("Current section: ingredients");

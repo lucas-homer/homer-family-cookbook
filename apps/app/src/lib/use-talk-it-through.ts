@@ -6,7 +6,8 @@ import type { Tag } from "./tags";
 import { applyVoiceForm, fromVoiceSection, toVoiceForm, toVoiceSection } from "./voice-draft";
 
 // "Talk it through" on the recipe form. iOS speech recognition hears one
-// phrase at a time (on the device when it can); each finished phrase goes to
+// phrase at a time (Apple's servers when online: on-device misheard more, e.g.
+// "legumes" as "lagoons"); each finished phrase goes to
 // the server with the form so far, and the answer fills the form. The mic
 // stays on across Basics, Ingredients and Steps until the cook pauses it,
 // says "that's it", or starts typing.
@@ -40,7 +41,6 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
     latest.current = { token, draft, tags, section, setDraft, setSection, onChanged };
   });
   const want = React.useRef(false);
-  const onDevice = React.useRef(true);
   const queue = React.useRef<string[]>([]);
   const working = React.useRef(false);
 
@@ -53,7 +53,7 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
       addsPunctuation: true,
       iosTaskHint: "dictation",
       contextualStrings: ["next step", "that's it", "go back to", ...names].slice(0, 100),
-      requiresOnDeviceRecognition: onDevice.current && ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(),
+      requiresOnDeviceRecognition: false,
     });
   }, []);
 
@@ -120,11 +120,6 @@ export function useTalkItThrough({ token, draft, setDraft, tags, section, setSec
   });
   useSpeechRecognitionEvent("error", (event) => {
     if (event.error === "no-speech" || event.error === "speech-timeout" || event.error === "aborted") return;
-    if (event.error === "not-allowed" && onDevice.current) {
-      // On-device recognition isn't installed for this language: use Apple's servers.
-      onDevice.current = false;
-      return;
-    }
     if (event.error === "interrupted") return stop("Paused for a call or alarm. Tap the mic to keep going.");
     stop(event.error === "not-allowed" ? "Allow the microphone and speech recognition in Settings to talk a recipe through." : "The mic stopped. Tap it to keep going.");
   });
