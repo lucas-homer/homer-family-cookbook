@@ -39,7 +39,7 @@ case "$cmd" in
     P=$(iphone); I=$(ipad); boot "$P"; boot "$I"
     CI=1 pnpm expo run:ios --device "$P" --no-bundler
     APP=$(ls -d ios/build/Build/Products/Debug-iphonesimulator/*.app 2>/dev/null | head -1 || true)
-    [[ -n "$APP" ]] || APP=$(ls -dt ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Debug-iphonesimulator/FamilyCookbook.app | head -1)
+    [[ -n "$APP" ]] || APP=$(ls -dt ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Debug-iphonesimulator/HomerCookbook.app | head -1)
     xcrun simctl install "$I" "$APP"; echo "Installed $APP on both simulators" ;;
   metro)
     api=http://127.0.0.1:5173; [[ "${1:-local}" == live ]] && api=https://homerfamilycookbook.com
