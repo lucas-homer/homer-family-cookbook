@@ -164,12 +164,18 @@ export default function ImportPhotosScreen() {
                 <Button label="Choose photos" icon="photo" variant="secondary" size="md" block disabled={room <= 0} onPress={() => void choosePhotos()} />
               </View>
             </View>
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: keep }} onPress={() => setKeep((k) => !k)} className="flex-row items-center gap-3 rounded-[18px] bg-card p-3.5">
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel="Keep these photos with the recipe"
+              accessibilityHint="Nice for remembering a handwritten recipe card. You can remove them later, if you want."
+              accessibilityState={{ checked: keep }}
+              onPress={() => setKeep((k) => !k)} className="flex-row items-center gap-3 rounded-[18px] bg-card p-3.5">
               <View className="flex-1 gap-0.5">
                 <Text variant="headline">Keep these photos with the recipe</Text>
                 <Text variant="footnote">Nice for remembering a handwritten recipe card. You can remove them later, if you want.</Text>
               </View>
-              <Switch value={keep} onValueChange={setKeep} trackColor={{ true: colors.success, false: colors.muted }} thumbColor="#ffffff" />
+              {/* The row is the switch for VoiceOver; this one is only drawn. */}
+              <Switch accessibilityElementsHidden importantForAccessibility="no-hide-descendants" value={keep} onValueChange={setKeep} trackColor={{ true: colors.success, false: colors.muted }} thumbColor="#ffffff" />
             </Pressable>
           </ScrollView>
           <View className="items-center gap-2 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
