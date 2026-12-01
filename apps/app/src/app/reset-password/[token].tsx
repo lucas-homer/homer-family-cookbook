@@ -51,7 +51,7 @@ export default function ResetPassword() {
           ) : (
             <>
               <Text variant="callout" className="text-muted-foreground">
-                Choose a new password. You'll be signed out on your other devices.
+                Choose a new password. You&apos;ll be signed out on your other devices.
               </Text>
               <TextField
                 label="New password"

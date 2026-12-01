@@ -46,7 +46,9 @@ export default function Cook() {
   const { width } = useWindowDimensions();
   const wide = Platform.OS === "web" && width >= 1024;
   const keys = React.useRef({ go, close, step, last, count: steps.length });
-  keys.current = { go, close, step, last, count: steps.length };
+  React.useEffect(() => {
+    keys.current = { go, close, step, last, count: steps.length };
+  });
   React.useEffect(() => {
     if (Platform.OS !== "web") return;
     const onKey = (e: KeyboardEvent) => {

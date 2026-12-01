@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import * as React from "react";
-import { AdminPage } from "@/components/admin/admin-page";
+import { AdminPage, shortDate } from "@/components/admin/admin-page";
 import { Empty, LoadError, Loading } from "@/components/screen";
 import { Group, ListRow } from "@/components/ui";
 import { adminApi, authorName } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { shortDate } from "@/components/admin/admin-page";
 
 // Recipes that have no photo yet, newest first. Open one to add a picture.
 export default function RecipesWithoutPhotos() {
