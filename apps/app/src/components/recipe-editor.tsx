@@ -7,20 +7,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RecipeMediaGallery } from "@/components/recipe-media";
 import { DeleteRecipeButton, FormHeader, PendingPhotos, RecipeForm, useTags } from "@/components/recipe-form";
 import { useTopInset } from "@/components/screen";
-import { CheckTick, Glass, ListeningBadge, TalkPill, Text, VoiceBar, VoiceToasts } from "@/components/ui";
+import { CheckTick, DictateIntro, DictatePill, Glass, ListeningBadge, Text, VoiceBar, VoiceToasts } from "@/components/ui";
 import { api, ApiError, type RecipeMedia } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { uploadMedia } from "@/lib/media";
 import { checkDraft, sameDraft, sectionOf, stepTimers, toInput, type Draft, type Section } from "@/lib/recipe-draft";
 import { hasRequiredTag } from "@/lib/tags";
-import { useTalkItThrough } from "@/lib/use-talk-it-through";
+import { useDictateIntro, useDictation } from "@/lib/use-dictation";
 
 // New recipe and Edit recipe: the form, Cancel and Save. Saving sends the
 // whole recipe; field errors (ours or the server's) jump to their tab.
 
-type Props =
+type Props = (
   | { mode: "new"; initial: Draft }
-  | { mode: "edit"; recipeId: string; initial: Draft; title: string; media: RecipeMedia[] };
+  | { mode: "edit"; recipeId: string; initial: Draft; title: string; media: RecipeMedia[] }
+) & {
+  /** Skip the one-time "You talk, it types" card, e.g. on an imported, prefilled form. */
+  hideIntro?: boolean;
+};
 
 export function RecipeEditor(props: Props) {
   const top = useTopInset(8);
@@ -45,7 +49,8 @@ export function RecipeEditor(props: Props) {
   }, []);
   React.useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
-  const talk = useTalkItThrough({ token, draft, setDraft, tags: tags.data ?? [], section, setSection, onChanged: flash });
+  const intro = useDictateIntro();
+  const talk = useDictation({ token, draft, setDraft, tags: tags.data ?? [], section, setSection, onChanged: flash });
 
   const refreshLists = (id: string) => {
     for (const key of ["library", "recipe", "tag", "tags", "favorites", "recent", "search"]) void client.invalidateQueries({ queryKey: [key] });
@@ -183,7 +188,13 @@ export function RecipeEditor(props: Props) {
                 </Text>
               </Glass>
             ) : null}
-            <TalkPill onPress={() => void talk.start()} />
+            {intro.show && !props.hideIntro && !talk.message ? (
+              <DictateIntro
+                onStart={() => (intro.dismiss(), void talk.start())}
+                onDismiss={intro.dismiss}
+              />
+            ) : null}
+            <DictatePill onPress={() => (intro.dismiss(), void talk.start())} />
           </View>
         )}
       </View>

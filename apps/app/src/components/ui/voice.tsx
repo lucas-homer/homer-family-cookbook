@@ -92,8 +92,8 @@ export type VoiceBarProps = {
 };
 
 /**
- * Bottom bar for "Talk it through". Stays put across Basics, Ingredients
- * and Steps, so you can keep talking while you switch tabs.
+ * Bottom bar while dictating. Stays put across Basics, Ingredients and
+ * Steps, so you can keep talking while you switch tabs.
  */
 export function VoiceBar({ transcript, checklist, summary, listening = true, onMicPress, onKeyboardPress, className }: VoiceBarProps) {
   return (
@@ -112,6 +112,10 @@ export function VoiceBar({ transcript, checklist, summary, listening = true, onM
           <Text accessibilityLiveRegion="polite" className="text-[14px] leading-[19px]" numberOfLines={2}>
             {transcript}
           </Text>
+          {/* Says what this is: dictation, not an assistant that writes the recipe. */}
+          <Text variant="footnote" className="text-[12px] leading-[16px]">
+            Typing what you say
+          </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Type instead" onPress={onKeyboardPress} className="active:opacity-80">
           <Glass interactive className="h-11 w-11 items-center justify-center rounded-full">
@@ -120,7 +124,7 @@ export function VoiceBar({ transcript, checklist, summary, listening = true, onM
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={listening ? "Stop listening" : "Start listening"}
+          accessibilityLabel={listening ? "Stop dictating" : "Start dictating"}
           onPress={onMicPress}
           className="h-14 w-14 items-center justify-center rounded-full bg-primary active:opacity-80"
           style={{ boxShadow: shadow.primary }}
@@ -132,8 +136,8 @@ export function VoiceBar({ transcript, checklist, summary, listening = true, onM
   );
 }
 
-/** Shown on every form tab when not listening. Tap to start talking. */
-export function TalkPill({ onPress, label = "Talk it through" }: { onPress?: () => void; label?: string }) {
+/** Shown on every form tab when not dictating. Tap to start. */
+export function DictatePill({ onPress, label = "Dictate" }: { onPress?: () => void; label?: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} className="self-center active:opacity-80">
       <Glass variant="strong" interactive className="h-[54px] flex-row items-center gap-2.5 rounded-full pl-2 pr-[22px]">
@@ -167,7 +171,7 @@ function ToastCard({ toast }: { toast: VoiceToast }) {
 }
 
 /**
- * What "Talk it through" just did ("Added 2 tags"), one small card per
+ * What dictation just did ("Added 2 tags"), one small card per
  * answer, stacked above the voice bar. The hook fades each out after a
  * moment. Solid, not Glass: the cards fade, and Glass breaks under opacity.
  */
@@ -177,6 +181,42 @@ export function VoiceToasts({ toasts, className }: { toasts: readonly VoiceToast
       {toasts.map((t) => (
         <ToastCard key={t.id} toast={t} />
       ))}
+    </View>
+  );
+}
+
+/**
+ * One-time card above the Dictate button, so nobody mistakes it for an AI
+ * that writes recipes: it only types what you say. The editor hides it for
+ * good once the cook starts dictating or taps Not now.
+ */
+export function DictateIntro({ onStart, onDismiss, className }: { onStart?: () => void; onDismiss?: () => void; className?: string }) {
+  return (
+    <View className={cn("w-full max-w-[460px] gap-2 rounded-3xl bg-card px-[18px] pb-3.5 pt-[18px]", className)} style={{ boxShadow: shadow.card }}>
+      <View className="flex-row items-center gap-2.5">
+        <View className="h-[34px] w-[34px] items-center justify-center rounded-[11px] bg-accent-soft">
+          <Icon name="mic" size={18} />
+        </View>
+        <Text serif className="text-[21px] font-semibold leading-[24px]" accessibilityRole="header">
+          You talk, it types
+        </Text>
+      </View>
+      <Text className="text-[14px] leading-[20px]">
+        Read your recipe out loud, from an old notecard, from memory, from the back of the box (we won’t tell if you don’t). What you say goes
+        into the right boxes as you go. It writes down only what you say. It won’t make anything up.
+      </Text>
+      <View className="mt-1 flex-row justify-end gap-2">
+        <Pressable accessibilityRole="button" onPress={onDismiss} className="min-h-11 justify-center px-3 active:opacity-70">
+          <Text className="text-callout font-semibold text-muted-foreground">Not now</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onStart}
+          className="min-h-11 justify-center rounded-full bg-primary px-4 active:opacity-80"
+        >
+          <Text className="text-callout font-semibold text-primary-foreground">Start dictating</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }

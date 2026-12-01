@@ -17,7 +17,7 @@ import {
   StepProgress,
   StepRow,
   TabBar,
-  TalkPill,
+  DictatePill,
   Text,
   TextAction,
   TagField,
@@ -41,7 +41,7 @@ type Tab = "Basics" | "Ingredients" | "Steps";
 
 /** The form with the mic on: switch tabs, the voice bar stays. Tap the mic to pause. */
 export const TalkItThrough: Story = {
-  name: "Talk it through (interactive)",
+  name: "Dictate (interactive)",
   render: function Render() {
     const [tab, setTab] = React.useState<Tab>("Basics");
     const [on, setOn] = React.useState(true);
@@ -111,7 +111,7 @@ export const TalkItThrough: Story = {
             />
           ) : (
             <View className="pb-2.5">
-              <TalkPill onPress={() => setOn(true)} />
+              <DictatePill onPress={() => setOn(true)} />
             </View>
           )}
         </View>

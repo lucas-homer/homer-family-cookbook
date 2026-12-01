@@ -14,7 +14,7 @@ export const ImportSheet: Story = {
     <View className="w-[390px]">
       <SheetSurface title="New recipe" cancel={{ label: "Cancel" }}>
         <Stack className="gap-2.5">
-          <Choice icon="mic" title="Talk it through" detail="Say it and the form fills in" />
+          <Choice icon="mic" title="Dictate" detail="Say the recipe and it's typed into the form for you" />
           <Choice icon="camera" title="Take a photo" detail="Of a recipe card or cookbook page" />
           <Choice icon="link" title="Paste a link" detail="From any recipe site" />
           <Choice icon="edit" title="Type it in" />
