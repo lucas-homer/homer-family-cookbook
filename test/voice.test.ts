@@ -143,6 +143,33 @@ describe("talk it through", () => {
     ).toEqual([{ qty: "3 tbsp", item: "olive oil" }, onion]);
   });
 
+  it("keeps earlier steps when a dictated step says remove or not (Dec 1 log)", () => {
+    const step = (text: string) => ({ text, timerMinutes: null });
+    const steps = [
+      step("In a medium bowl, combine the flour, baking powder and salt. Set aside."),
+      step("To the bowl of a stand mixer fitted with the paddle attachment, add the butter and sugar."),
+      step("Mix on medium speed until combined, about 1 minute."),
+      step("Divide in half and refrigerate for 1 hour."),
+      step("Flour a large piece of parchment paper and remove the red dough from the fridge."),
+      step("Place the white dough on a second piece of parchment and chill for 10 more minutes."),
+    ];
+    const form = { ...blank, steps };
+    const added = step("Remove both sheets of chilled dough from the fridge. Brush the egg white mixture lightly across the red dough.");
+    const phrase =
+      "minutes. Remove both sheets of chilled dough from the fridge using a pastry brush brush the egg white mixture, very lightly across the top of the red dough refrigerate when not using";
+    // The model answered with a "whole" steps list holding only the new step.
+    expect(cleanAnswer({ form: { steps: [added] } }, { section: "steps", form, phrase }, []).form.steps).toEqual([...steps, added]);
+    // Or with the old steps minus one, plus the new one.
+    expect(cleanAnswer({ form: { steps: [...steps.slice(0, 5), added] } }, { section: "steps", form, phrase }, []).form.steps).toEqual([...steps, added]);
+    // A real removal still works.
+    expect(cleanAnswer({ form: { steps: steps.slice(0, 5) } }, { section: "steps", form, phrase: "remove that last step" }, []).form.steps).toEqual(steps.slice(0, 5));
+    expect(cleanAnswer({ form: { steps: [] } }, { section: "steps", form, phrase: "remove all the steps" }, []).form.steps).toEqual([]);
+    // And so does a correction to one step.
+    const fixed = step("Mix on low speed until combined, about 1 minute.");
+    const corrected = [...steps.slice(0, 2), fixed, ...steps.slice(3)];
+    expect(cleanAnswer({ form: { steps: corrected } }, { section: "steps", form, phrase: "actually mix on low speed" }, []).form.steps).toEqual(corrected);
+  });
+
   it("doesn't let a misheard word clear fields or take tags off", async () => {
     const tags = [{ name: "Mains" }, { name: "Appetizers" }, { name: "Desserts" }];
     const form = { ...blank, title: "Escarole Soup", tags: ["Mains", "Appetizers"], story: "Found it." };
