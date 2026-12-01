@@ -170,6 +170,97 @@ describe("talk it through", () => {
     expect(cleanAnswer({ form: { steps: corrected } }, { section: "steps", form, phrase: "actually mix on low speed" }, []).form.steps).toEqual(corrected);
   });
 
+  it("edits one row in place on an already-filled (imported) recipe", () => {
+    const step = (text: string, timerMinutes: number | null = null) => ({ text, timerMinutes });
+    const steps = [
+      step("Preheat the oven to 350°F and grease a 9x13 pan."),
+      step("Whisk the flour, sugar, baking soda and salt together."),
+      step("Stir in the buttermilk and melted butter until just combined."),
+      step("Bake for 20 minutes, until golden.", 20),
+    ];
+    const ingredients = [
+      { qty: "2 cups", item: "flour" },
+      { qty: "1 cup", item: "sugar" },
+      { qty: "1 cup", item: "buttermilk" },
+    ];
+    const form = { ...blank, title: "Buttermilk Cake", steps, ingredients };
+    const swap = <T,>(rows: readonly T[], i: number, row: T) => rows.map((r, j) => (j === i ? row : r));
+
+    // "instead" corrects without "actually": the changed step stays in its place, not added at the end.
+    const hotter = swap(steps, 0, step("Preheat the oven to 375°F and grease a 9x13 pan."));
+    expect(cleanAnswer({ form: { steps: hotter } }, { section: "steps", form, phrase: "preheat to 375 instead" }, []).form.steps).toEqual(hotter);
+
+    // Naming the step is enough, with no correcting word at all.
+    const longer = swap(steps, 3, step("Bake for 25 minutes, until golden.", 25));
+    expect(cleanAnswer({ form: { steps: longer } }, { section: "steps", form, phrase: "for step four bake it 25 minutes" }, []).form.steps).toEqual(longer);
+    expect(cleanAnswer({ form: { steps: longer } }, { section: "steps", form, phrase: "the last step is 25 minutes" }, []).form.steps).toEqual(longer);
+
+    // An amount: same ingredient, new quantity.
+    const more = swap(ingredients, 0, { qty: "3 cups", item: "flour" });
+    expect(cleanAnswer({ form: { ingredients: more } }, { section: "ingredients", form, phrase: "make it three cups of flour" }, []).form.ingredients).toEqual(more);
+    expect(cleanAnswer({ form: { ingredients: more } }, { section: "ingredients", form, phrase: "three cups of flour not two" }, []).form.ingredients).toEqual(more);
+
+    // A new step that only shares a position with an old one is still added, never swapped in (the Dec 1 bug).
+    const unrelated = swap(steps, 3, step("Let it cool in the pan, then remove and slice."));
+    expect(cleanAnswer({ form: { steps: unrelated } }, { section: "steps", form, phrase: "let it cool in the pan then remove and slice" }, []).form.steps).toEqual([
+      ...steps,
+      step("Let it cool in the pan, then remove and slice."),
+    ]);
+  });
+
+  it("corrects one detail on an imported-size recipe and leaves every other row as it was", () => {
+    const step = (text: string, timerMinutes: number | null = null) => ({ text, timerMinutes });
+    const ingredients = [
+      ["2 ½ cups", "all-purpose flour"], ["1 tbsp", "baking powder"], ["1 tsp", "baking soda"], ["1 tsp", "kosher salt"],
+      ["2 tbsp", "sugar"], ["1 cup", "cold unsalted butter, cubed"], ["1 ¼ cups", "buttermilk, cold"], ["1", "large egg"],
+      ["2 tbsp", "heavy cream"], ["1 tbsp", "honey"], ["", "flaky salt"], ["2 tbsp", "melted butter"],
+    ].map(([qty, item]) => ({ qty: qty!, item: item! }));
+    const steps = [
+      step("Preheat the oven to 425°F and line a baking sheet with parchment."),
+      step("Whisk the flour, baking powder, baking soda, salt and sugar in a large bowl."),
+      step("Cut in the cold butter with a pastry cutter until it looks like coarse crumbs."),
+      step("Stir in the buttermilk with a fork until a shaggy dough forms."),
+      step("Turn the dough out onto a floured counter and pat it into a rectangle."),
+      step("Fold it in thirds like a letter, then pat it out again. Repeat twice."),
+      step("Pat the dough 1 inch thick and cut out rounds with a floured cutter."),
+      step("Place the biscuits on the baking sheet so they just touch."),
+      step("Chill for 15 minutes.", 15),
+      step("Brush the tops with the egg beaten with the cream."),
+      step("Bake for 15 minutes, until tall and golden.", 15),
+      step("Brush with honey butter and sprinkle with flaky salt."),
+    ];
+    const form = { ...blank, title: "Buttermilk Biscuits", tags: ["Breads", "Christmas"], makes: "10", story: "From the back of the flour bag.", ingredients, steps };
+    const swap = <T,>(rows: readonly T[], i: number, row: T) => rows.map((r, j) => (j === i ? row : r));
+    const tags = [{ name: "Breads" }, { name: "Christmas" }, { name: "Easter" }];
+
+    // Change one step. The model also "tidied" step 2 on the way; that rewording is put back.
+    const hotter = swap(steps, 0, step("Preheat the oven to 450°F and line a baking sheet with parchment."));
+    const tidied = swap(hotter, 1, step("Whisk together the flour, baking powder, baking soda, salt and sugar in a big bowl."));
+    expect(cleanAnswer({ form: { steps: tidied } }, { section: "steps", form, phrase: "change the oven to 450" }, tags).form).toEqual({ ...form, steps: hotter });
+
+    // Change one step by its number, with a new timer.
+    const longer = swap(steps, 10, step("Bake for 18 minutes, until tall and golden.", 18));
+    expect(cleanAnswer({ form: { steps: longer } }, { section: "steps", form, phrase: "step eleven should be 18 minutes" }, tags).form).toEqual({ ...form, steps: longer });
+
+    // Fix one amount. The model also rewrote another row's amount; that is put back.
+    const more = swap(ingredients, 6, { qty: "1 ½ cups", item: "buttermilk, cold" });
+    const sloppy = swap(more, 0, { qty: "2.5 cups", item: "all-purpose flour" });
+    expect(cleanAnswer({ form: { ingredients: sloppy } }, { section: "ingredients", form, phrase: "make the buttermilk one and a half cups" }, tags).form).toEqual({ ...form, ingredients: more });
+
+    // Spoken units and number words match the row's short form.
+    const sweeter = swap(ingredients, 9, { qty: "2 tbsp", item: "honey" });
+    expect(cleanAnswer({ form: { ingredients: sweeter } }, { section: "ingredients", form, phrase: "actually two tablespoons of honey" }, tags).form.ingredients).toEqual(sweeter);
+
+    // Swap a tag: the other tag and the rest of the recipe stay.
+    expect(
+      cleanAnswer({ form: { tagsRemove: ["Christmas"], tagsAdd: ["Easter"] } }, { section: "basics", form, phrase: "not Christmas, Easter" }, tags).form,
+    ).toEqual({ ...form, tags: ["Breads", "Easter"] });
+
+    // A list that rewords rows nobody mentioned changes nothing.
+    const reworded = swap(steps, 7, step("Put the biscuits on the sheet so they just touch."));
+    expect(cleanAnswer({ form: { steps: reworded } }, { section: "steps", form, phrase: "and serve them warm" }, tags).form.steps).toEqual(steps);
+  });
+
   it("doesn't let a misheard word clear fields or take tags off", async () => {
     const tags = [{ name: "Mains" }, { name: "Appetizers" }, { name: "Desserts" }];
     const form = { ...blank, title: "Escarole Soup", tags: ["Mains", "Appetizers"], story: "Found it." };
