@@ -18,9 +18,13 @@ import { useDictateIntro, useDictation } from "@/lib/use-dictation";
 // New recipe and Edit recipe: the form, Cancel and Save. Saving sends the
 // whole recipe; field errors (ours or the server's) jump to their tab.
 
-type Props =
+type Props = (
   | { mode: "new"; initial: Draft }
-  | { mode: "edit"; recipeId: string; initial: Draft; title: string; media: RecipeMedia[] };
+  | { mode: "edit"; recipeId: string; initial: Draft; title: string; media: RecipeMedia[] }
+) & {
+  /** Skip the one-time "You talk, it types" card, e.g. on an imported, prefilled form. */
+  hideIntro?: boolean;
+};
 
 export function RecipeEditor(props: Props) {
   const top = useTopInset(8);
@@ -184,7 +188,7 @@ export function RecipeEditor(props: Props) {
                 </Text>
               </Glass>
             ) : null}
-            {intro.show && !talk.message ? (
+            {intro.show && !props.hideIntro && !talk.message ? (
               <DictateIntro
                 onStart={() => (intro.dismiss(), void talk.start())}
                 onDismiss={intro.dismiss}
