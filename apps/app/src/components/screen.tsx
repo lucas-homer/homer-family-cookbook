@@ -46,7 +46,11 @@ export function LoadError({ error, onRetry }: { error: unknown; onRetry?: () => 
       <Text variant="callout" className="text-center text-muted-foreground">
         {offline ? "Check your connection and try again." : "Something went wrong on our side. Try again in a moment."}
       </Text>
-      {onRetry ? <Button label="Try again" variant="secondary" onPress={onRetry} /> : null}
+      {onRetry ? (
+        <View className="self-center">
+          <Button label="Try again" variant="secondary" onPress={onRetry} />
+        </View>
+      ) : null}
     </View>
   );
 }

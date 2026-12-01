@@ -70,3 +70,49 @@
     outline-offset: 2px;
   }
 }
+
+/* Web scrollbars: thin, rounded and quiet, tinted with the theme's ink. The
+   thumb shows only while the pointer is over that scrolling pane, like macOS
+   overlay scrollbars, and the track is transparent so panes look seamless. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  *:hover {
+    scrollbar-color: rgb(var(--foreground) / 0.22) transparent;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    *:hover {
+      scrollbar-color: auto;
+    }
+    ::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+      background: transparent;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 4px solid transparent;
+      border-radius: 999px;
+      background-clip: padding-box;
+      background-color: transparent;
+      min-height: 40px;
+    }
+    *:hover::-webkit-scrollbar-thumb {
+      background-color: rgb(var(--foreground) / 0.22);
+    }
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+      border-width: 3px;
+      background-color: rgb(var(--foreground) / 0.4);
+    }
+  }
+}
