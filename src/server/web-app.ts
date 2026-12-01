@@ -34,7 +34,8 @@ export const legacyRedirect = (pathname: string): string | null => {
   if ((m = /^\/recipes\/([^/]+)$/.exec(path))) return `/recipe/${m[1]}`;
   if ((m = /^\/categories\/([^/]+)$/.exec(path))) return `/tag/${m[1]}`;
   if (/^\/favorites\/[^/]+$/.test(path)) return "/favorites";
-  if ((m = /^\/preview(\/.*)$/.exec(path))) return m[1]!;
+  // One leading slash only, so "/preview//evil.com" can't become an off-site "//evil.com".
+  if ((m = /^\/preview(\/.*)$/.exec(path))) return "/" + m[1]!.replace(/^[/\\]+/, "");
   return null;
 };
 

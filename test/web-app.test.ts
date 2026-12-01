@@ -19,6 +19,11 @@ describe("old site addresses", () => {
     expect(legacyRedirect("/preview")).toBe("/");
   });
 
+  it("never point off the site", () => {
+    expect(legacyRedirect("/preview//evil.example")).toBe("/evil.example");
+    expect(legacyRedirect("/preview/\\evil.example")).toBe("/evil.example");
+  });
+
   it("leave the app's own addresses alone", () => {
     for (const path of ["/", "/recipe/abc", "/favorites", "/search", "/tags", "/tag/t1", "/admin/invites", "/join/tok", "/reset-password/tok", "/sign-in", "/new-recipe"]) {
       expect(legacyRedirect(path)).toBeNull();
