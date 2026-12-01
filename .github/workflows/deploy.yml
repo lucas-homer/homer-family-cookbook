@@ -82,7 +82,7 @@ jobs:
           if echo "$changed" | grep -vqE '^(apps/|legacy/|migrations/|test/|scripts/|\.github/|.*\.md$|\.mcp\.json$)'; then
             site=true
           fi
-          # The app's web build (served at /preview) comes from these.
+          # The website is the app's web build, which comes from these.
           if echo "$changed" | grep -v '^apps/app/src/stories/' | grep -qE '^apps/app/(src/|assets/|global\.css$|app\.json$|app\.config\.ts$|tailwind\.config\.js$|metro\.config\.js$|babel\.config\.js$|package\.json$)'; then
             site=true
           fi

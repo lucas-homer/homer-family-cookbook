@@ -57,8 +57,11 @@ wide panes show a recipe's ingredients beside its steps, and `Alert.alert`
 draws an in-page dialog (`src/components/web-dialogs.web.tsx`). Files ending
 in `.web.tsx` replace their plain twin on the web only.
 
-The Worker serves the web build at `/preview` while it's being tried out
-(`src/server/web-app.ts` in the site). It calls the API on its own origin.
+The website at homerfamilycookbook.com is this web build. The Worker answers
+every page with it (`src/server/web-app.ts` and `src/routes/$.ts` in the site),
+redirects the old site's addresses (`/recipes/:id` and so on) to the app's, and
+calls the API on its own origin. Only `/api/v1`, `/privacy` and `/.well-known`
+are served by the site itself.
 
 Try it in a browser on the Mac, with hot reload, against the local site:
 
@@ -81,7 +84,7 @@ EXPO_PUBLIC_API_URL=http://127.0.0.1:5173 pnpm web --port 8091
 
 Open http://localhost:8091. To try the built version the Worker serves, run
 `pnpm build:web` at the repo root, restart `pnpm dev`, and open
-http://127.0.0.1:5173/preview/.
+http://127.0.0.1:5173.
 
 ## Development build on your iPhone
 

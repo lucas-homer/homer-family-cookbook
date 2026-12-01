@@ -6,8 +6,6 @@ import {
   createRootRoute,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { SiteHeader } from "~/components/layout/site-header";
-import { getViewer } from "~/server/viewer";
 import appCss from "~/styles/app.css?url";
 
 const fontPreloads = ["700", "700italic", "italic", "regular"].map(
@@ -21,7 +19,6 @@ const fontPreloads = ["700", "700italic", "italic", "regular"].map(
 );
 
 export const Route = createRootRoute({
-  beforeLoad: async () => ({ viewer: await getViewer() }),
   notFoundComponent: () => (
     <div className="py-12">
       <h1 className="text-3xl">Page not found</h1>
@@ -78,8 +75,9 @@ export const Route = createRootRoute({
   component: RootComponent,
 });
 
+// The site's pages are the app's web build (src/routes/$.ts). Only /privacy
+// still renders here, so the layout is just a home link and the page.
 function RootComponent() {
-  const { viewer } = Route.useRouteContext();
   return (
     <>
       <a
@@ -88,12 +86,12 @@ function RootComponent() {
       >
         Skip to content
       </a>
-      <SiteHeader user={viewer} />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="min-w-0 flex-1 p-6 outline-none md:h-screen md:overflow-y-auto md:px-8"
-      >
+      <header className="px-6 pt-6 md:px-8">
+        <a href="/" className="text-xl">
+          Homer Family Cookbook
+        </a>
+      </header>
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-6 outline-none md:px-8">
         <Outlet />
       </main>
     </>
@@ -106,7 +104,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      <body className="flex min-h-screen flex-col font-sans text-zinc-900 md:h-full md:flex-row">
+      <body className="flex min-h-screen flex-col font-sans text-zinc-900">
         {children}
         <Scripts />
       </body>

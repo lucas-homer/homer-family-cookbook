@@ -10,53 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CategoriesRouteImport } from './routes/categories'
-import { Route as FavoritesRouteImport } from './routes/favorites'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as LoginRouteImport } from './routes/login'
+import { Route as SplatRouteImport } from './routes/$'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as RecentlyViewedRouteImport } from './routes/recently-viewed'
-import { Route as SearchRouteImport } from './routes/search'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known/apple-app-site-association'
-import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
-import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
-import { Route as CategoriesIndexRouteImport } from './routes/categories.index'
-import { Route as CategoriesCategoryIdRouteImport } from './routes/categories.$categoryId'
-import { Route as FavoritesIndexRouteImport } from './routes/favorites.index'
-import { Route as FavoritesCategoryIdRouteImport } from './routes/favorites.$categoryId'
-import { Route as JoinTokenRouteImport } from './routes/join.$token'
-import { Route as PreviewSplatRouteImport } from './routes/preview.$'
-import { Route as RecipesRecipeIdRouteImport } from './routes/recipes.$recipeId_'
-import { Route as RecipesNewRouteImport } from './routes/recipes.new'
-import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
-import { Route as RecipesRecipeIdEditRouteImport } from './routes/recipes.$recipeId.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CategoriesRoute = CategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FavoritesRoute = FavoritesRouteImport.update({
-  id: '/favorites',
-  path: '/favorites',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogoutRoute = LogoutRouteImport.update({
@@ -69,270 +36,77 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RecentlyViewedRoute = RecentlyViewedRouteImport.update({
-  id: '/recently-viewed',
-  path: '/recently-viewed',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SearchRoute = SearchRouteImport.update({
-  id: '/search',
-  path: '/search',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
   DotwellKnownAppleAppSiteAssociationRouteImport.update({
     id: '/.well-known/apple-app-site-association',
     path: '/.well-known/apple-app-site-association',
     getParentRoute: () => rootRouteImport,
   } as any)
-const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
-  id: '/admin/categories',
-  path: '/admin/categories',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminInvitesRoute = AdminInvitesRouteImport.update({
-  id: '/admin/invites',
-  path: '/admin/invites',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CategoriesIndexRoute = CategoriesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => CategoriesRoute,
-} as any)
-const CategoriesCategoryIdRoute = CategoriesCategoryIdRouteImport.update({
-  id: '/$categoryId',
-  path: '/$categoryId',
-  getParentRoute: () => CategoriesRoute,
-} as any)
-const FavoritesIndexRoute = FavoritesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FavoritesRoute,
-} as any)
-const FavoritesCategoryIdRoute = FavoritesCategoryIdRouteImport.update({
-  id: '/$categoryId',
-  path: '/$categoryId',
-  getParentRoute: () => FavoritesRoute,
-} as any)
-const JoinTokenRoute = JoinTokenRouteImport.update({
-  id: '/join/$token',
-  path: '/join/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PreviewSplatRoute = PreviewSplatRouteImport.update({
-  id: '/preview/$',
-  path: '/preview/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RecipesRecipeIdRoute = RecipesRecipeIdRouteImport.update({
-  id: '/recipes/$recipeId_',
-  path: '/recipes/$recipeId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RecipesNewRoute = RecipesNewRouteImport.update({
-  id: '/recipes/new',
-  path: '/recipes/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
-  id: '/reset-password/$token',
-  path: '/reset-password/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RecipesRecipeIdEditRoute = RecipesRecipeIdEditRouteImport.update({
-  id: '/recipes/$recipeId/edit',
-  path: '/recipes/$recipeId/edit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/categories': typeof CategoriesRouteWithChildren
-  '/favorites': typeof FavoritesRouteWithChildren
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
+  '/$': typeof SplatRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
-  '/profile': typeof ProfileRoute
-  '/recently-viewed': typeof RecentlyViewedRoute
-  '/search': typeof SearchRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
-  '/admin/categories': typeof AdminCategoriesRoute
-  '/admin/invites': typeof AdminInvitesRoute
-  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
-  '/favorites/$categoryId': typeof FavoritesCategoryIdRoute
-  '/join/$token': typeof JoinTokenRoute
-  '/preview/$': typeof PreviewSplatRoute
-  '/recipes/$recipeId': typeof RecipesRecipeIdRoute
-  '/recipes/new': typeof RecipesNewRoute
-  '/reset-password/$token': typeof ResetPasswordTokenRoute
-  '/categories/': typeof CategoriesIndexRoute
-  '/favorites/': typeof FavoritesIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
+  '/$': typeof SplatRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
-  '/profile': typeof ProfileRoute
-  '/recently-viewed': typeof RecentlyViewedRoute
-  '/search': typeof SearchRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
-  '/admin/categories': typeof AdminCategoriesRoute
-  '/admin/invites': typeof AdminInvitesRoute
-  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
-  '/favorites/$categoryId': typeof FavoritesCategoryIdRoute
-  '/join/$token': typeof JoinTokenRoute
-  '/preview/$': typeof PreviewSplatRoute
-  '/recipes/$recipeId': typeof RecipesRecipeIdRoute
-  '/recipes/new': typeof RecipesNewRoute
-  '/reset-password/$token': typeof ResetPasswordTokenRoute
-  '/categories': typeof CategoriesIndexRoute
-  '/favorites': typeof FavoritesIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/categories': typeof CategoriesRouteWithChildren
-  '/favorites': typeof FavoritesRouteWithChildren
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
+  '/$': typeof SplatRoute
   '/logout': typeof LogoutRoute
   '/privacy': typeof PrivacyRoute
-  '/profile': typeof ProfileRoute
-  '/recently-viewed': typeof RecentlyViewedRoute
-  '/search': typeof SearchRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
-  '/admin/categories': typeof AdminCategoriesRoute
-  '/admin/invites': typeof AdminInvitesRoute
-  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
-  '/favorites/$categoryId': typeof FavoritesCategoryIdRoute
-  '/join/$token': typeof JoinTokenRoute
-  '/preview/$': typeof PreviewSplatRoute
-  '/recipes/$recipeId_': typeof RecipesRecipeIdRoute
-  '/recipes/new': typeof RecipesNewRoute
-  '/reset-password/$token': typeof ResetPasswordTokenRoute
-  '/categories/': typeof CategoriesIndexRoute
-  '/favorites/': typeof FavoritesIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/categories'
-    | '/favorites'
-    | '/forgot-password'
-    | '/login'
+    | '/$'
     | '/logout'
     | '/privacy'
-    | '/profile'
-    | '/recently-viewed'
-    | '/search'
     | '/.well-known/apple-app-site-association'
-    | '/admin/categories'
-    | '/admin/invites'
-    | '/categories/$categoryId'
-    | '/favorites/$categoryId'
-    | '/join/$token'
-    | '/preview/$'
-    | '/recipes/$recipeId'
-    | '/recipes/new'
-    | '/reset-password/$token'
-    | '/categories/'
-    | '/favorites/'
     | '/api/v1/$'
-    | '/recipes/$recipeId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/forgot-password'
-    | '/login'
+    | '/$'
     | '/logout'
     | '/privacy'
-    | '/profile'
-    | '/recently-viewed'
-    | '/search'
     | '/.well-known/apple-app-site-association'
-    | '/admin/categories'
-    | '/admin/invites'
-    | '/categories/$categoryId'
-    | '/favorites/$categoryId'
-    | '/join/$token'
-    | '/preview/$'
-    | '/recipes/$recipeId'
-    | '/recipes/new'
-    | '/reset-password/$token'
-    | '/categories'
-    | '/favorites'
     | '/api/v1/$'
-    | '/recipes/$recipeId/edit'
   id:
     | '__root__'
     | '/'
-    | '/categories'
-    | '/favorites'
-    | '/forgot-password'
-    | '/login'
+    | '/$'
     | '/logout'
     | '/privacy'
-    | '/profile'
-    | '/recently-viewed'
-    | '/search'
     | '/.well-known/apple-app-site-association'
-    | '/admin/categories'
-    | '/admin/invites'
-    | '/categories/$categoryId'
-    | '/favorites/$categoryId'
-    | '/join/$token'
-    | '/preview/$'
-    | '/recipes/$recipeId_'
-    | '/recipes/new'
-    | '/reset-password/$token'
-    | '/categories/'
-    | '/favorites/'
     | '/api/v1/$'
-    | '/recipes/$recipeId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CategoriesRoute: typeof CategoriesRouteWithChildren
-  FavoritesRoute: typeof FavoritesRouteWithChildren
-  ForgotPasswordRoute: typeof ForgotPasswordRoute
-  LoginRoute: typeof LoginRoute
+  SplatRoute: typeof SplatRoute
   LogoutRoute: typeof LogoutRoute
   PrivacyRoute: typeof PrivacyRoute
-  ProfileRoute: typeof ProfileRoute
-  RecentlyViewedRoute: typeof RecentlyViewedRoute
-  SearchRoute: typeof SearchRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
-  AdminCategoriesRoute: typeof AdminCategoriesRoute
-  AdminInvitesRoute: typeof AdminInvitesRoute
-  JoinTokenRoute: typeof JoinTokenRoute
-  PreviewSplatRoute: typeof PreviewSplatRoute
-  RecipesRecipeIdRoute: typeof RecipesRecipeIdRoute
-  RecipesNewRoute: typeof RecipesNewRoute
-  ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
-  RecipesRecipeIdEditRoute: typeof RecipesRecipeIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -344,32 +118,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/categories': {
-      id: '/categories'
-      path: '/categories'
-      fullPath: '/categories'
-      preLoaderRoute: typeof CategoriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/favorites': {
-      id: '/favorites'
-      path: '/favorites'
-      fullPath: '/favorites'
-      preLoaderRoute: typeof FavoritesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password': {
-      id: '/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/logout': {
@@ -386,109 +139,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/profile': {
-      id: '/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/recently-viewed': {
-      id: '/recently-viewed'
-      path: '/recently-viewed'
-      fullPath: '/recently-viewed'
-      preLoaderRoute: typeof RecentlyViewedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/search': {
-      id: '/search'
-      path: '/search'
-      fullPath: '/search'
-      preLoaderRoute: typeof SearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/.well-known/apple-app-site-association': {
       id: '/.well-known/apple-app-site-association'
       path: '/.well-known/apple-app-site-association'
       fullPath: '/.well-known/apple-app-site-association'
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/categories': {
-      id: '/admin/categories'
-      path: '/admin/categories'
-      fullPath: '/admin/categories'
-      preLoaderRoute: typeof AdminCategoriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/invites': {
-      id: '/admin/invites'
-      path: '/admin/invites'
-      fullPath: '/admin/invites'
-      preLoaderRoute: typeof AdminInvitesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/categories/': {
-      id: '/categories/'
-      path: '/'
-      fullPath: '/categories/'
-      preLoaderRoute: typeof CategoriesIndexRouteImport
-      parentRoute: typeof CategoriesRoute
-    }
-    '/categories/$categoryId': {
-      id: '/categories/$categoryId'
-      path: '/$categoryId'
-      fullPath: '/categories/$categoryId'
-      preLoaderRoute: typeof CategoriesCategoryIdRouteImport
-      parentRoute: typeof CategoriesRoute
-    }
-    '/favorites/': {
-      id: '/favorites/'
-      path: '/'
-      fullPath: '/favorites/'
-      preLoaderRoute: typeof FavoritesIndexRouteImport
-      parentRoute: typeof FavoritesRoute
-    }
-    '/favorites/$categoryId': {
-      id: '/favorites/$categoryId'
-      path: '/$categoryId'
-      fullPath: '/favorites/$categoryId'
-      preLoaderRoute: typeof FavoritesCategoryIdRouteImport
-      parentRoute: typeof FavoritesRoute
-    }
-    '/join/$token': {
-      id: '/join/$token'
-      path: '/join/$token'
-      fullPath: '/join/$token'
-      preLoaderRoute: typeof JoinTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/preview/$': {
-      id: '/preview/$'
-      path: '/preview/$'
-      fullPath: '/preview/$'
-      preLoaderRoute: typeof PreviewSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/recipes/$recipeId_': {
-      id: '/recipes/$recipeId_'
-      path: '/recipes/$recipeId'
-      fullPath: '/recipes/$recipeId'
-      preLoaderRoute: typeof RecipesRecipeIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/recipes/new': {
-      id: '/recipes/new'
-      path: '/recipes/new'
-      fullPath: '/recipes/new'
-      preLoaderRoute: typeof RecipesNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password/$token': {
-      id: '/reset-password/$token'
-      path: '/reset-password/$token'
-      fullPath: '/reset-password/$token'
-      preLoaderRoute: typeof ResetPasswordTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/$': {
@@ -498,66 +153,17 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/recipes/$recipeId/edit': {
-      id: '/recipes/$recipeId/edit'
-      path: '/recipes/$recipeId/edit'
-      fullPath: '/recipes/$recipeId/edit'
-      preLoaderRoute: typeof RecipesRecipeIdEditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
-interface CategoriesRouteChildren {
-  CategoriesCategoryIdRoute: typeof CategoriesCategoryIdRoute
-  CategoriesIndexRoute: typeof CategoriesIndexRoute
-}
-
-const CategoriesRouteChildren: CategoriesRouteChildren = {
-  CategoriesCategoryIdRoute: CategoriesCategoryIdRoute,
-  CategoriesIndexRoute: CategoriesIndexRoute,
-}
-
-const CategoriesRouteWithChildren = CategoriesRoute._addFileChildren(
-  CategoriesRouteChildren,
-)
-
-interface FavoritesRouteChildren {
-  FavoritesCategoryIdRoute: typeof FavoritesCategoryIdRoute
-  FavoritesIndexRoute: typeof FavoritesIndexRoute
-}
-
-const FavoritesRouteChildren: FavoritesRouteChildren = {
-  FavoritesCategoryIdRoute: FavoritesCategoryIdRoute,
-  FavoritesIndexRoute: FavoritesIndexRoute,
-}
-
-const FavoritesRouteWithChildren = FavoritesRoute._addFileChildren(
-  FavoritesRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CategoriesRoute: CategoriesRouteWithChildren,
-  FavoritesRoute: FavoritesRouteWithChildren,
-  ForgotPasswordRoute: ForgotPasswordRoute,
-  LoginRoute: LoginRoute,
+  SplatRoute: SplatRoute,
   LogoutRoute: LogoutRoute,
   PrivacyRoute: PrivacyRoute,
-  ProfileRoute: ProfileRoute,
-  RecentlyViewedRoute: RecentlyViewedRoute,
-  SearchRoute: SearchRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
-  AdminCategoriesRoute: AdminCategoriesRoute,
-  AdminInvitesRoute: AdminInvitesRoute,
-  JoinTokenRoute: JoinTokenRoute,
-  PreviewSplatRoute: PreviewSplatRoute,
-  RecipesRecipeIdRoute: RecipesRecipeIdRoute,
-  RecipesNewRoute: RecipesNewRoute,
-  ResetPasswordTokenRoute: ResetPasswordTokenRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
-  RecipesRecipeIdEditRoute: RecipesRecipeIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
