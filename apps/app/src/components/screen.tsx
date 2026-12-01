@@ -16,7 +16,7 @@ import { useTheme } from "@/theme/use-theme";
 export function TabScreen({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <SafeAreaView edges={{ left: true, right: true }} style={{ backgroundColor: colors.background }}>
+    <SafeAreaView edges={{ left: true, right: true }} style={{ flex: 1, backgroundColor: colors.background }}>
       {children}
     </SafeAreaView>
   );

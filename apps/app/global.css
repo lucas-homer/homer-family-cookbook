@@ -54,3 +54,19 @@
     --ring: 255 106 77;
   }
 }
+
+/* Web: fields draw their own focused border (tomato), so drop the browser's
+   outline on them. Buttons and links keep a visible focus ring for keyboards. */
+@layer base {
+  input:focus,
+  textarea:focus {
+    outline: none;
+  }
+  [role="button"]:focus-visible,
+  [role="link"]:focus-visible,
+  [role="tab"]:focus-visible,
+  a:focus-visible {
+    outline: 2px solid rgb(var(--ring));
+    outline-offset: 2px;
+  }
+}
