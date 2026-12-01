@@ -11,7 +11,10 @@ name: Recipe create, edit, delete
       visible: "Done"
     commands:
       - tapOn: "Done"
-- tapOn: "New recipe"
+- tapOn: "Add a recipe"
+- assertVisible: "You have it written down"
+- takeScreenshot: add-recipe-menu
+- tapOn: "Type it"
 - assertVisible: "New recipe"
 # Save with nothing in it: errors, still on the form.
 - tapOn: "Save"

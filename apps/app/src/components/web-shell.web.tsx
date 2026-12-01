@@ -112,7 +112,7 @@ function Sidebar({ active }: { active: Tab | null }) {
       </View>
       {user ? (
         <View className="mt-5 px-1">
-          <Button label="New recipe" icon="plus" size="md" block onPress={() => router.push("/new-recipe")} />
+          <Button label="Add a recipe" icon="plus" size="md" block onPress={() => router.push("/add-recipe")} />
         </View>
       ) : null}
       <View className="flex-1" />

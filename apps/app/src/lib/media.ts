@@ -106,3 +106,25 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
   }
   return data.media;
 }
+
+// Long edge for photos sent to be read. Enough for handwriting, and small
+// enough that four pages upload quickly on a phone connection.
+const READ_EDGE = 1600;
+
+/** A picked photo resized and re-saved as JPEG, with its base64 for the request. */
+export async function photoForReading(asset: ImagePicker.ImagePickerAsset): Promise<{ uri: string; base64: string; asset: ImagePicker.ImagePickerAsset }> {
+  const context = ImageManipulator.manipulate(asset.uri);
+  if (asset.width && asset.height) {
+    const scale = Math.min(1, READ_EDGE / Math.max(asset.width, asset.height));
+    if (scale < 1) context.resize(asset.width >= asset.height ? { width: Math.round(asset.width * scale) } : { height: Math.round(asset.height * scale) });
+  }
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG, base64: true });
+  const base64 = (saved.base64 ?? "").replace(/^data:[^,]*,/, "");
+  return {
+    uri: saved.uri,
+    base64,
+    // The same smaller photo is what gets kept with the recipe, if the cook wants it.
+    asset: { ...asset, uri: saved.uri, width: saved.width, height: saved.height, mimeType: "image/jpeg", fileSize: undefined, type: "image" },
+  };
+}

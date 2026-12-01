@@ -1,0 +1,31 @@
+# Add a recipe › From a link and From a photo: the screens open, a link that
+# can't be read shows the problem card with its ways out, and Cancel leaves.
+# Reading a real recipe needs Workers AI (HFC_REMOTE_AI=1), so this flow
+# doesn't; it saves nothing.
+appId: ${APP_ID}
+name: Recipe import screens
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow: ../subflows/sign-in.yaml
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- tapOn: "Add a recipe"
+- assertVisible: "From a photo"
+- tapOn: "From a link"
+- assertVisible: "Paste a link"
+- tapOn:
+    id: "Recipe link"
+- inputText: "http://localhost/biscuits"
+- tapOn: "Get recipe"
+- assertVisible: "We couldn't find a recipe there"
+- assertVisible: "Scan a screenshot instead"
+- takeScreenshot: import-link-problem
+- tapOn: "Scan a screenshot instead"
+- assertVisible: "Scan a recipe"
+- assertVisible: "Keep these photos with the recipe"
+- takeScreenshot: import-photos
+- tapOn: "Cancel"
+- assertVisible: "Library"

@@ -2,7 +2,7 @@
 appId: ${APP_ID}
 ---
 # The dev client's floating tools button sits on top of the header's right
-# button (Library's "New recipe"); this launch argument turns it off.
+# button (Library's "Add a recipe"); this launch argument turns it off.
 - launchApp:
     clearState: true
     clearKeychain: true
