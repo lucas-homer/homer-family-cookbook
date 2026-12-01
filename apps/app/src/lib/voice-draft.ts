@@ -1,7 +1,7 @@
 import { newIngredient, newStep, stepTimers, type Draft, type Section } from "./recipe-draft";
 import type { Tag } from "./tags";
 
-// "Talk it through" sends the form to POST /api/v1/recipe-voice in the shape
+// "Dictate" sends the form to POST /api/v1/recipe-voice in the shape
 // the voice prompt uses (tags by name, timers in minutes), and gets it back
 // changed. These turn a Draft into that shape and back, keeping each row's
 // key (and any timers the cook set by hand) when the row didn't change.

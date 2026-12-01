@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import * as React from "react";
 import { View } from "react-native";
-import { CheckTick, ListeningBadge, TalkPill, Text, VoiceBar, Waveform } from "@/components/ui";
+import { CheckTick, DictateIntro, DictatePill, ListeningBadge, Text, VoiceBar, Waveform } from "@/components/ui";
 import { Stack } from "./frame";
 
 const meta: Meta<typeof VoiceBar> = {
@@ -28,7 +28,7 @@ export const Bar: Story = {};
 
 export const Start: Story = {
   args: {
-    transcript: "Just talk. Try “Grandma's biscuits, makes a dozen, about 25 minutes.”",
+    transcript: "Start with the name, like “Grandma's biscuits, makes a dozen, about 25 minutes.”",
     checklist: ["Title", "Course", "Makes", "Time", "Story"].map((label) => ({ label, done: false })),
   },
 };
@@ -52,10 +52,10 @@ export const Paused: Story = {
 };
 
 export const Pill: Story = {
-  name: "Talk it through pill",
+  name: "Dictate button",
   render: () => (
     <Stack className="items-start">
-      <TalkPill />
+      <DictatePill />
       <Text variant="footnote">Shown on every form tab, and on the edit screens, while the mic is off.</Text>
     </Stack>
   ),
@@ -67,6 +67,16 @@ export const Parts: Story = {
       <ListeningBadge />
       <Waveform />
       <Waveform active={false} />
+    </Stack>
+  ),
+};
+
+export const Intro: Story = {
+  name: "Dictate: first-time card",
+  render: () => (
+    <Stack className="w-[390px] items-center">
+      <DictateIntro />
+      <DictatePill />
     </Stack>
   ),
 };
