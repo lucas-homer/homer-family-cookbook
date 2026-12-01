@@ -258,7 +258,7 @@ export const api = {
   recentlyViewed: (token: string) => request<{ recipes: RecipeSummary[] }>("recently-viewed", { token }),
   deleteMedia: (token: string, recipeId: string, mediaId: string) =>
     request<{ id: string }>(`recipes/${encodeURIComponent(recipeId)}/media/${encodeURIComponent(mediaId)}`, { method: "DELETE", token }),
-  /** Talk it through: one heard phrase applied to the form (see lib/voice-draft.ts). */
+  /** Dictate: one heard phrase applied to the form (see lib/voice-draft.ts). */
   voice: (token: string, body: { phrase: string; section: import("./voice-draft").VoiceSection; form: import("./voice-draft").VoiceForm }, signal?: AbortSignal) =>
     request<import("./voice-draft").VoiceResult>("recipe-voice", { method: "POST", token, body, signal }),
   recipeForEdit: (token: string, id: string) => request<{ recipe: RecipeForEdit }>(`recipes/${encodeURIComponent(id)}/edit`, { token }),

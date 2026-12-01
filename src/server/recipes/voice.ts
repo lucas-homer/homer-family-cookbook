@@ -142,8 +142,46 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
   const correcting = removing || /\b(actually|instead|make (that|it)|change|wait|scratch|correct|not|no|meant|replace|rather|fix|should be|wrong)\b/i.test(sent.phrase ?? "");
   // Two keys name the same row when one holds the other (a light rewording).
   const near = (a: string, b: string) => a === b || a.includes(b) || b.includes(a);
-  const mergeRows = <T,>(next: T[], given: boolean, old: readonly T[], key: (r: T) => string, finishes: (last: T, r: T) => boolean): readonly T[] => {
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+  // Editing a filled form (an imported recipe, or the edit screen): "preheat
+  // to 375 instead", "for step four bake it 25 minutes", "make it three cups
+  // of flour". The model answers the whole list with one row changed. Take a
+  // changed row only in its own place, only when it still reads like the row
+  // it replaces, and only when what changed is something the cook said; put
+  // any other row the model reworded back as it was.
+  const NUMBERS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12", fifteen: "15", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", half: "½", quarter: "¼", tablespoon: "tbsp", teaspoon: "tsp", ounce: "oz", pound: "lb", minute: "min", hour: "hr", degree: "°" };
+  const word = (w: string) => NUMBERS[w] ?? NUMBERS[w.replace(/s$/, "")] ?? (w.length > 3 ? w.replace(/s$/, "") : w);
+  const wordSet = (s: string) => new Set(words(s).split(" ").filter(Boolean).map(word));
+  const saidWords = wordSet(sent.phrase ?? "");
+  const inPlace = <T,>(next: readonly T[], old: readonly T[], text: (r: T) => string): readonly T[] | null => {
+    if (next.length !== old.length || !old.length) return null;
+    let unlike = false;
+    let asked = 0;
+    const out = old.map((o, i) => {
+      const n = next[i]!;
+      if (text(n) === text(o)) return o;
+      const before = wordSet(text(o));
+      const after = wordSet(text(n));
+      const shared = [...after].filter((w) => before.has(w)).length;
+      const alike = shared / Math.max(before.size, after.size, 1) >= 0.5;
+      const added = [...after].filter((w) => !before.has(w));
+      if (!alike) unlike = true;
+      if (!alike || !added.some((w) => saidWords.has(w))) return o;
+      asked++;
+      return n;
+    });
+    // A row that reads nothing like the one it replaces is a new row the
+    // model put in the wrong place (the Dec 1 bug): leave it to the merge.
+    // An explicit "actually…" whose words we can't match (the model may
+    // paraphrase) keeps the older rule below.
+    return unlike || (!asked && revising) ? null : out;
+  };
+  const mergeRows = <T,>(next: T[], given: boolean, old: readonly T[], key: (r: T) => string, finishes: (last: T, r: T) => boolean, text: (r: T) => string = key): readonly T[] => {
     if (!given) return old;
+    // Rows taken out ("remove the salt") are a removal, below; otherwise a
+    // same-length list is an edit in place or nothing.
+    const edited = inPlace(next, old, text);
+    if (edited) return edited;
     if (correcting) {
       // Recipe steps are full of these words ("Remove the dough from the
       // fridge", "refrigerate when not using"), and the model sometimes
@@ -178,7 +216,6 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
     });
     return out;
   };
-  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
   const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.name]));
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, MAX_ROWS) : []);
   const pickedTags = [...new Set(list(f.tags).map((t) => byName.get(str(t, 100).toLowerCase())).filter((t): t is string => !!t))];
@@ -215,6 +252,7 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
         sent.form.ingredients,
         (r) => words(r.item) || `qty ${words(r.qty)}`,
         (last, r) => r.item !== last.item && (!words(last.item) || words(r.item).startsWith(words(last.item))),
+        (r) => `${r.qty} ${r.item}`,
       );
       return [...merged, ...rows(f.ingredientsAdd)].slice(0, MAX_ROWS);
     })(),
@@ -229,6 +267,7 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
         sent.form.steps,
         (r) => words(r.text),
         (last, r) => r.text !== last.text && words(r.text).startsWith(words(last.text)),
+        (r) => `${r.text} ${r.timerMinutes ?? ""}`,
       );
       return [...merged, ...rows(f.stepsAdd)].slice(0, MAX_ROWS);
     })(),
