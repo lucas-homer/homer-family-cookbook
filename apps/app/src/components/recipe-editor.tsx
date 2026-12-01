@@ -22,7 +22,7 @@ type Props = (
   | { mode: "new"; initial: Draft }
   | { mode: "edit"; recipeId: string; initial: Draft; title: string; media: RecipeMedia[] }
 ) & {
-  /** Skip the one-time "You talk, it types" card, e.g. on an imported, prefilled form. */
+  /** Skip the one-time "You talk, it types" card (new recipes only), e.g. on an imported, prefilled form. */
   hideIntro?: boolean;
 };
 
@@ -50,6 +50,8 @@ export function RecipeEditor(props: Props) {
   React.useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
   const intro = useDictateIntro();
+  // Only on a new recipe: edit screens already have content, and the card would cover Delete.
+  const showIntro = intro.show && props.mode === "new" && !props.hideIntro;
   const talk = useDictation({ token, draft, setDraft, tags: tags.data ?? [], section, setSection, onChanged: flash });
 
   const refreshLists = (id: string) => {
@@ -166,7 +168,7 @@ export function RecipeEditor(props: Props) {
         }
         footer={props.mode === "edit" ? <DeleteRecipeButton onPress={confirmDelete} busy={remove.isPending} /> : null}
         fresh={fresh}
-        bottomInset={talk.listening ? 150 : 70}
+        bottomInset={talk.listening ? 150 : showIntro ? 300 : 70}
       />
       <View pointerEvents="box-none" className="absolute inset-x-2.5" style={{ bottom: insets.bottom + 10 }}>
         <VoiceToasts toasts={talk.toasts} className="mb-2" />
@@ -188,7 +190,7 @@ export function RecipeEditor(props: Props) {
                 </Text>
               </Glass>
             ) : null}
-            {intro.show && !props.hideIntro && !talk.message ? (
+            {showIntro && !talk.message ? (
               <DictateIntro
                 onStart={() => (intro.dismiss(), void talk.start())}
                 onDismiss={intro.dismiss}
