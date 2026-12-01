@@ -27,8 +27,8 @@ export default function AddRecipeScreen() {
       </View>
       <View className="gap-2.5 px-4 pt-2">
         <Section>You have it written down</Section>
-        <Row icon="camera" tone="primary" title="From a photo" isNew detail="A recipe card, cookbook page or screenshot. Several pages are fine." onPress={() => go("/import-photos")} />
-        <Row icon="link" tone="dark" title="From a link" isNew detail="Any recipe website" onPress={() => go("/import-link")} />
+        <Row icon="camera" tone="primary" title="From a photo" detail="A recipe card, cookbook page or screenshot. Several pages are fine." onPress={() => go("/import-photos")} />
+        <Row icon="link" tone="dark" title="From a link" detail="Any recipe website" onPress={() => go("/import-link")} />
         <Note>We read it and fill in the form. You check it before saving.</Note>
         <Section>You know it by heart</Section>
         <Note>{"You say or type it. Nothing is added that you didn’t say."}</Note>
@@ -62,7 +62,7 @@ const tiles = {
   plain: { bg: "bg-muted", icon: "foreground" },
 } as const;
 
-function Row({ icon, tone, title, detail, isNew, onPress }: { icon: IconName; tone: keyof typeof tiles; title: string; detail: string; isNew?: boolean; onPress: () => void }) {
+function Row({ icon, tone, title, detail, onPress }: { icon: IconName; tone: keyof typeof tiles; title: string; detail: string; onPress: () => void }) {
   const tile = tiles[tone];
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={detail} onPress={onPress} className="flex-row items-center gap-3.5 rounded-card bg-card p-3.5 active:opacity-80">
@@ -70,14 +70,7 @@ function Row({ icon, tone, title, detail, isNew, onPress }: { icon: IconName; to
         <Icon name={icon} size={22} color={tile.icon} />
       </View>
       <View className="flex-1 gap-0.5">
-        <View className="flex-row items-center gap-1.5">
-          <Text variant="headline">{title}</Text>
-          {isNew ? (
-            <View className="rounded-full bg-accent px-[7px] py-[2px]">
-              <Text className="text-[11px] font-bold leading-[14px] text-accent-foreground">New</Text>
-            </View>
-          ) : null}
-        </View>
+        <Text variant="headline">{title}</Text>
         <Text variant="footnote">{detail}</Text>
       </View>
       <Icon name="chevron" size={16} strokeWidth={2.4} color="chevron" />
