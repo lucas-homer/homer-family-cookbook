@@ -89,6 +89,7 @@ Rules:
 - Ingredients: rows of {qty, item}. qty is every amount the cook said, written short: "2 cups", "1 tbsp", "1 ½ cups", "¾ cup", "3 lb", "2 to 3", "1 (14-ounce) can", "1 large or 2 small" (alternatives stay in one row), "" only when no amount was said (e.g. salt and pepper). Never drop or round an amount. item is the ingredient with its prep words, as said: "cold butter, cubed", "large eggs, beaten". One ingredient per row; split lists.
 - Speech arrives in pieces, so a phrase may finish the last row: if the last ingredient has an amount but no item, or the phrase starts mid-ingredient ("of flour", "chopped"), complete that row (send the whole list) instead of adding a new one.
 - Steps: rows of {text, timerMinutes}. text is a clean imperative sentence or two. timerMinutes is a number when the step names a cooking, baking, resting or chilling time (use the lower end of a range), else null. Keep times in text as said, ranges too ("bake 20 to 25 minutes"). Oven temps as "450°F".
+- Words inside a dictated step are cooking instructions, not edits: "Remove the dough from the fridge", "drop spoonfuls", "do not overmix" are new step text. Only remove or change rows when the cook talks about the form itself ("remove that last step", "scratch the second step").
 - Corrections ("actually", "wait, no", "make that", "scratch that") change the earlier value instead of adding a new one.
 - Commands: "next" moves basics → ingredients → steps. "next step" while in steps just means the following words are a new step (no command). "go back to X" moves to that section (command "back"). "that's it" / "done" / "we're done" finishes (command "done"). Return the command and the resulting section.
 - Put new ingredients and steps in the section the cook is in, unless the phrase clearly belongs elsewhere.
@@ -130,16 +131,36 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
     return p.includes(n) || p.includes(n.replace(/s$/, "")) || n.split(/[ &]+/).some((w) => w.length > 3 && p.includes(w.replace(/s$/, "")));
   };
   const keepText = (next: string, old: string) => (next === "" && old !== "" && !clearing ? old : next);
-  const keepRows = <T,>(next: T[], given: boolean, old: readonly T[]): readonly T[] => (!given ? old : next.length < old.length && !removing ? old : next);
   // The model sometimes answers a new ingredient with the whole list instead
   // of ingredientsAdd, and gets that list wrong ("1 small onion" once replaced
   // the olive oil row). Take a whole list as written only when the cook
   // corrected or removed something; otherwise keep every row there and add
   // the list's new rows, letting it finish only the last row ("diced").
+  // Words that plainly revise what's on the form, for replacing a row (not
+  // "wait" or "instead", which recipe steps use: "wait 10 minutes").
+  const revising = /\b(actually|scratch that|make (that|it)|change|i meant|meant to say|replace|should be|wrong|fix|correction)\b|\b(no|wait),? (no|wait)\b/i.test(sent.phrase ?? "");
   const correcting = removing || /\b(actually|instead|make (that|it)|change|wait|scratch|correct|not|no|meant|replace|rather|fix|should be|wrong)\b/i.test(sent.phrase ?? "");
+  // Two keys name the same row when one holds the other (a light rewording).
+  const near = (a: string, b: string) => a === b || a.includes(b) || b.includes(a);
   const mergeRows = <T,>(next: T[], given: boolean, old: readonly T[], key: (r: T) => string, finishes: (last: T, r: T) => boolean): readonly T[] => {
     if (!given) return old;
-    if (correcting) return keepRows(next, given, old);
+    if (correcting) {
+      // Recipe steps are full of these words ("Remove the dough from the
+      // fridge", "refrigerate when not using"), and the model sometimes
+      // answers a new step with a "whole" list holding only that step. Taken
+      // as written, that wiped steps 1–6 on Dec 1. So a list may drop rows
+      // only as a real removal (every row it keeps was already there) or when
+      // the cook plainly revised the form ("actually", "make that"). A list
+      // with nothing in common with two or more rows is just new rows.
+      const kept = next.filter((r) => old.some((o) => near(key(o), key(r))));
+      const dropped = old.filter((o) => !next.some((r) => near(key(o), key(r))));
+      const fresh = old.length >= 2 && next.length > 0 && kept.length === 0;
+      if (!fresh) {
+        if (!dropped.length) return next;
+        if (removing && kept.length === next.length) return next;
+        if (revising && next.length >= old.length) return next;
+      }
+    }
     const out = [...old];
     next.forEach((r, i) => {
       const k = key(r);
@@ -152,7 +173,7 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
       }
       // A light rewording of a row already there (same place, overlapping words).
       const same = old[i];
-      if (same && (key(same).includes(k) || k.includes(key(same)))) return;
+      if (same && near(key(same), k)) return;
       out.push(r);
     });
     return out;
