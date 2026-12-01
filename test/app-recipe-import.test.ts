@@ -59,6 +59,8 @@ describe("app recipe import", () => {
     expect(importProblem({ status: 422 }, "photos").title).toBe("We couldn't read that");
     expect(importProblem({ status: 503 }, "photos").title).toBe("Reading recipes is down right now");
     expect(importProblem(new Error("x"), "photos").title).toBe("Something went wrong");
+    expect(importProblem({ status: 422 }, "link", "https://cooking.nytimes.com/recipes/1017-cornbread").title).toBe("That recipe needs a subscription");
+    expect(importProblem({ status: 422 }, "link", "cooking.nytimes.com/recipes/1017?unlocked_article_code=abc").title).toBe("We couldn't find a recipe there");
   });
 
   it("hands the result over once", () => {

@@ -36,7 +36,7 @@ export default function ImportLinkScreen() {
       await openImported(recipe);
     } catch (e) {
       if (controller.signal.aborted) return;
-      const problem = importProblem(e, "link");
+      const problem = importProblem(e, "link", url.trim());
       // A link that isn't a web address is fixed right in the field.
       if ((e as { status?: number }).status === 400) return setPhase({ kind: "edit", error: problem.detail });
       setPhase({ kind: "problem", ...problem });
@@ -63,7 +63,7 @@ export default function ImportLinkScreen() {
           actions={[
             { label: "Scan a screenshot instead", icon: "camera", onPress: () => router.replace("/import-photos") },
             { label: "Try another link", icon: "link", onPress: () => (setUrl(""), setPhase({ kind: "edit" })) },
-            { label: "Type it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
+            { label: "Type or dictate it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
           ]}
         />
       ) : (
@@ -87,6 +87,17 @@ export default function ImportLinkScreen() {
             <Bullet>We take the title, ingredients, steps and servings, and skip the ads and life story.</Bullet>
             <Bullet>The story says where it came from, with the link.</Bullet>
             <Bullet>{"The site’s photos stay on the site. Add your own after you make it."}</Bullet>
+          </View>
+          <View className="flex-row gap-2.5 rounded-[18px] border border-accent/70 bg-accent/20 px-3.5 py-3">
+            <View className="pt-0.5">
+              <Icon name="link" size={18} color="accentForeground" />
+            </View>
+            <Text variant="subhead" className="flex-1">
+              <Text variant="subhead" className="font-semibold">
+                New York Times Cooking?{" "}
+              </Text>
+              Their recipe links only open for subscribers. Use Give to make a gift link, and paste that here.
+            </Text>
           </View>
           <Text variant="footnote" className="mx-1.5">
             Tip: in Safari, tap Share › Copy, then come back here, tap the field and choose Paste.

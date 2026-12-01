@@ -112,7 +112,7 @@ export default function ImportPhotosScreen() {
           detail={phase.detail}
           actions={[
             { label: "Try again", icon: "camera", onPress: () => setPhase({ kind: "pick" }) },
-            { label: "Type it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
+            { label: "Type or dictate it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
           ]}
         />
       ) : (

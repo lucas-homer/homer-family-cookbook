@@ -40,7 +40,7 @@ export function importBanner(recipe: ImportedRecipe, pages = 0): string {
 }
 
 /** What the screens say when an import doesn't work, by the server's answer. */
-export function importProblem(e: unknown, kind: "link" | "photos"): { title: string; detail: string } {
+export function importProblem(e: unknown, kind: "link" | "photos", url = ""): { title: string; detail: string } {
   const err = e as { status?: number; code?: string; fieldErrors?: Record<string, string> };
   if (err.status === 0) return { title: "You're offline", detail: "Check your connection and try again." };
   if (err.status === 400) {
@@ -48,6 +48,10 @@ export function importProblem(e: unknown, kind: "link" | "photos"): { title: str
     return { title: kind === "link" ? "That link didn't work" : "Those photos didn't work", detail: first ?? "Try again." };
   }
   if (err.status === 422) {
+    // NYT Cooking shows recipes to subscribers only; a gift link opens for anyone.
+    if (kind === "link" && /(^|\.)nytimes\.com$/i.test(hostOf(url)) && !/unlocked_article_code|gift/i.test(url)) {
+      return { title: "That recipe needs a subscription", detail: "New York Times Cooking only opens recipes for subscribers. Use Give on the recipe to make a gift link, and paste that instead." };
+    }
     return kind === "link"
       ? { title: "We couldn't find a recipe there", detail: "That page might need a sign-in, or the recipe is in a video. Try a screenshot of the recipe instead." }
       : { title: "We couldn't read that", detail: "Try again in better light, a little closer, with the whole card in the picture." };
@@ -65,4 +69,12 @@ export function takePendingImport(): PendingImport | null {
   const p = pending;
   pending = null;
   return p;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname;
+  } catch {
+    return "";
+  }
 }
