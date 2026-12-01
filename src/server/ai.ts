@@ -14,10 +14,11 @@ export const RECIPE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 export class AiFailed extends Data.TaggedError("AiFailed")<{ readonly reason: "unavailable" | "bad_answer"; readonly cause?: unknown }> {}
 
-export type ChatMessage = { readonly role: "system" | "user" | "assistant"; readonly content: string };
+export type ContentPart = { readonly type: "text"; readonly text: string } | { readonly type: "image_url"; readonly image_url: { readonly url: string } };
+export type ChatMessage = { readonly role: "system" | "user" | "assistant"; readonly content: string | ReadonlyArray<ContentPart> };
 
 /** Asks for JSON matching `schema` and returns it parsed. Tests pass their own. */
-export type AskJson = (request: { messages: ReadonlyArray<ChatMessage>; schema: object; maxTokens?: number }) => Effect.Effect<unknown, AiFailed>;
+export type AskJson = (request: { messages: ReadonlyArray<ChatMessage>; schema: object; maxTokens?: number; timeoutSeconds?: number }) => Effect.Effect<unknown, AiFailed>;
 
 interface AiBinding {
   run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
@@ -49,7 +50,7 @@ function rawOf(output: unknown): { text: string; finish: unknown } {
   return { text: (typeof raw === "string" ? raw : JSON.stringify(raw) ?? "").slice(0, 300), finish: choice?.finish_reason ?? null };
 }
 
-const askOnce = (ai: AiBinding, messages: ReadonlyArray<ChatMessage>, schema: object, maxTokens: number) =>
+const askOnce = (ai: AiBinding, messages: ReadonlyArray<ChatMessage>, schema: object, maxTokens: number, timeoutSeconds: number) =>
   Effect.gen(function* () {
     const output = yield* Effect.tryPromise({
       try: () =>
@@ -68,18 +69,19 @@ const askOnce = (ai: AiBinding, messages: ReadonlyArray<ChatMessage>, schema: ob
   }).pipe(
     // Most answers take 1–3 s, but one took 81 s and held up every phrase
     // queued behind it. Give up and ask again (the retry below) instead.
-    Effect.timeoutOrElse({ duration: "12 seconds", orElse: () => Effect.fail(new AiFailed({ reason: "bad_answer", cause: "timed out after 12 s" })) }),
+    // Reading photos takes longer, so callers can allow more.
+    Effect.timeoutOrElse({ duration: `${timeoutSeconds} seconds`, orElse: () => Effect.fail(new AiFailed({ reason: "bad_answer", cause: `timed out after ${timeoutSeconds} s` })) }),
   );
 
 /** One retry when the answer isn't JSON; the model rarely does that twice in a row. */
-export const askWorkersAi: AskJson = ({ messages, schema, maxTokens = 2048 }) =>
+export const askWorkersAi: AskJson = ({ messages, schema, maxTokens = 2048, timeoutSeconds = 12 }) =>
   Effect.gen(function* () {
     const ai = (env as unknown as { AI?: AiBinding }).AI;
     if (!ai) return yield* Effect.fail(new AiFailed({ reason: "unavailable" }));
-    return yield* askOnce(ai, messages, schema, maxTokens).pipe(
+    return yield* askOnce(ai, messages, schema, maxTokens, timeoutSeconds).pipe(
       Effect.catchIf(
         (e) => e.reason === "bad_answer",
-        (e) => Effect.logWarning("Voice AI bad answer, retrying", e.cause).pipe(Effect.andThen(askOnce(ai, messages, schema, maxTokens))),
+        (e) => Effect.logWarning("AI bad answer, retrying", e.cause).pipe(Effect.andThen(askOnce(ai, messages, schema, maxTokens, timeoutSeconds))),
       ),
     );
   });

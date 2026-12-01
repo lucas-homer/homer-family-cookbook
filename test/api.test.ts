@@ -263,3 +263,15 @@ describe("API talk it through", () => {
     expect(res).toMatchObject({ status: 503, body: { error: "AiUnavailable" } });
   });
 });
+
+describe("API recipe import", () => {
+  it("needs a token, refuses local links, and answers 503 for photos when the model can't be reached", async () => {
+    const link = JSON.stringify({ url: "http://localhost/recipe" });
+    expect((await call("recipe-import/link", { method: "POST", body: link })).status).toBe(401);
+    const session = await runtime.runPromise(createSession("api-other"));
+    expect(await call("recipe-import/link", { method: "POST", token: session.token, body: link })).toMatchObject({ status: 422, body: { error: "NoRecipe", reason: "unreachable" } });
+    expect((await call("recipe-import/photos", { method: "POST", token: session.token, body: JSON.stringify({ photos: [] }) })).status).toBe(400);
+    const photos = JSON.stringify({ photos: [{ type: "image/jpeg", data: "A".repeat(200) }] });
+    expect(await call("recipe-import/photos", { method: "POST", token: session.token, body: photos })).toMatchObject({ status: 503, body: { error: "AiUnavailable" } });
+  });
+});

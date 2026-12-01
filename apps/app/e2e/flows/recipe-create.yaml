@@ -11,8 +11,17 @@ name: Recipe create, edit, delete
       visible: "Done"
     commands:
       - tapOn: "Done"
-- tapOn: "New recipe"
+- tapOn: "Add a recipe"
+- assertVisible: "You have it written down"
+- takeScreenshot: add-recipe-menu
+- tapOn: "Type it"
 - assertVisible: "New recipe"
+# The first-time Dictate card sits over the bottom of the form until it's dismissed.
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"
 # Save with nothing in it: errors, still on the form.
 - tapOn: "Save"
 - assertVisible: "Title required"
@@ -81,6 +90,11 @@ name: Recipe create, edit, delete
 - extendedWaitUntil:
     visible: "Delete recipe"
     timeout: 15000
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"
 - tapOn: "Delete recipe"
 # The alert's button (the form's own button reads "Delete recipe").
 - tapOn: "Delete"

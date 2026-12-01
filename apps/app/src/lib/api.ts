@@ -1,6 +1,7 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { recipeSteps } from "@shared/recipe-steps";
+import type { ImportedRecipe } from "./recipe-import";
 
 // Client for the Worker's JSON API (src/server/api/handler.ts in the site).
 // Shapes mirror what the handler returns; keep them in step with it.
@@ -294,3 +295,11 @@ export function recipeStepsOf(recipe: Recipe): RecipeStep[] {
 export function toTag(t: ApiTag): import("./tags").Tag {
   return { id: t.id, name: t.name, tagGroup: t.tagGroup, count: t.recipeCount };
 }
+
+/** Add a recipe from a link or photos: the server sends back a filled-in form (src/lib/recipe-import.ts). */
+export const importApi = {
+  link: (token: string, url: string, signal?: AbortSignal) =>
+    request<{ recipe: ImportedRecipe }>("recipe-import/link", { method: "POST", token, body: { url }, signal }),
+  photos: (token: string, photos: readonly string[], signal?: AbortSignal) =>
+    request<{ recipe: ImportedRecipe }>("recipe-import/photos", { method: "POST", token, body: { photos: photos.map((data) => ({ type: "image/jpeg", data })) }, signal }),
+};

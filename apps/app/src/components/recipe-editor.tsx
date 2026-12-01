@@ -2,12 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import * as React from "react";
-import { Alert, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RecipeMediaGallery } from "@/components/recipe-media";
 import { DeleteRecipeButton, FormHeader, PendingPhotos, RecipeForm, useTags } from "@/components/recipe-form";
 import { useTopInset } from "@/components/screen";
-import { CheckTick, DictateIntro, DictatePill, Glass, ListeningBadge, Text, VoiceBar, VoiceToasts } from "@/components/ui";
+import { CheckTick, DictateIntro, DictatePill, Glass, Icon, ListeningBadge, Text, VoiceBar, VoiceToasts } from "@/components/ui";
 import { api, ApiError, type RecipeMedia } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { uploadMedia } from "@/lib/media";
@@ -24,6 +24,12 @@ type Props = (
 ) & {
   /** Skip the one-time "You talk, it types" card (new recipes only), e.g. on an imported, prefilled form. */
   hideIntro?: boolean;
+  /** A note above the form, e.g. "Filled in from your 2 photos. …" after an import. */
+  banner?: string;
+  /** Photos to upload on save, already picked (an import's pages). New recipes only. */
+  initialPhotos?: ImagePicker.ImagePickerAsset[];
+  /** Start listening as soon as the form opens (Dictate in Add a recipe). */
+  autoDictate?: boolean;
 };
 
 export function RecipeEditor(props: Props) {
@@ -34,7 +40,8 @@ export function RecipeEditor(props: Props) {
   const [draft, setDraftState] = React.useState(props.initial);
   const [section, setSection] = React.useState<Section>("Basics");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const [photos, setPhotos] = React.useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [photos, setPhotos] = React.useState<ImagePicker.ImagePickerAsset[]>(() => props.initialPhotos ?? []);
+  const [banner, setBanner] = React.useState(props.banner);
   const setDraft = React.useCallback((update: (d: Draft) => Draft) => setDraftState(update), []);
   const insets = useSafeAreaInsets();
 
@@ -53,6 +60,15 @@ export function RecipeEditor(props: Props) {
   // Only on a new recipe: edit screens already have content, and the card would cover Delete.
   const showIntro = intro.show && props.mode === "new" && !props.hideIntro;
   const talk = useDictation({ token, draft, setDraft, tags: tags.data ?? [], section, setSection, onChanged: flash });
+  const autoStarted = React.useRef(false);
+  React.useEffect(() => {
+    if (!props.autoDictate || autoStarted.current) return;
+    autoStarted.current = true;
+    intro.dismiss();
+    void talk.start();
+    // Once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const refreshLists = (id: string) => {
     for (const key of ["library", "recipe", "tag", "tags", "favorites", "recent", "search"]) void client.invalidateQueries({ queryKey: [key] });
@@ -131,7 +147,7 @@ export function RecipeEditor(props: Props) {
   }, [errors, draft]);
 
   const cancel = () => {
-    if (sameDraft(draft, props.initial) && !photos.length) return router.back();
+    if (sameDraft(draft, props.initial) && photos.length === (props.initialPhotos?.length ?? 0) && !props.banner) return router.back();
     Alert.alert(props.mode === "new" ? "Discard this recipe?" : "Discard your changes?", undefined, [
       { text: "Keep editing", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: () => router.back() },
@@ -153,6 +169,7 @@ export function RecipeEditor(props: Props) {
         saving={save.isPending}
         status={talk.listening ? <ListeningBadge /> : null}
       />
+      {banner ? <ImportBanner text={banner} onDismiss={() => setBanner(undefined)} /> : null}
       <RecipeForm
         draft={draft}
         setDraft={setDraft}
@@ -200,6 +217,28 @@ export function RecipeEditor(props: Props) {
           </View>
         )}
       </View>
+    </View>
+  );
+}
+
+function ImportBanner({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  // The first sentence says what happened; the rest is what to do next.
+  const cut = text.indexOf(". ");
+  const [lead, rest] = cut > 0 ? [text.slice(0, cut + 1), text.slice(cut + 1)] : [text, ""];
+  return (
+    <View accessibilityLiveRegion="polite" className="mx-4 mb-3 flex-row items-start gap-2.5 rounded-[18px] border border-accent/70 bg-accent/20 py-3 pl-3.5 pr-2">
+      <View className="pt-0.5">
+        <Icon name="note" size={18} color="accentForeground" />
+      </View>
+      <Text variant="subhead" className="flex-1">
+        <Text variant="subhead" className="font-semibold">
+          {lead}
+        </Text>
+        {rest}
+      </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={8} onPress={onDismiss} className="h-6 w-6 items-center justify-center active:opacity-60">
+        <Icon name="x" size={14} strokeWidth={2.4} color="mutedForeground" />
+      </Pressable>
     </View>
   );
 }

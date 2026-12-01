@@ -83,6 +83,13 @@ export default function RootLayout() {
             <Stack.Screen name="join/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="reset-password/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
+            {/* Add a recipe: a sheet as tall as its rows (centred on iPad). Each row replaces it with the next screen. */}
+            <Stack.Screen
+              name="add-recipe"
+              options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.grouped } }}
+            />
+            <Stack.Screen name="import-photos" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
+            <Stack.Screen name="import-link" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
             {/* No swipe to dismiss: Cancel asks before throwing a recipe away. */}
             <Stack.Screen name="new-recipe" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="edit-recipe/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />

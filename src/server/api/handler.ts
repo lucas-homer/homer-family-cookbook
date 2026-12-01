@@ -17,7 +17,8 @@ import { readRecipe, searchRecipes } from "../recipes/read";
 import { readRecipeViewerData } from "../recipes/viewer-data";
 import { createRecipe, deleteRecipe, readRecipeForEdit, updateRecipe } from "../recipes/write";
 import { applyVoicePhrase } from "../recipes/voice";
-import { askWorkersAi } from "../ai";
+import { importFromLink, importFromPhotos, NoRecipe } from "../recipes/import";
+import { AiFailed, askWorkersAi } from "../ai";
 import { adminRoutes } from "./admin-routes";
 import { type ApiRoute, bearerToken, json, optionalUser, readJson, requireUser, siteUrlFor } from "./http";
 import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
@@ -54,6 +55,19 @@ export const listLibrary = Effect.gen(function* () {
     ORDER BY r.title COLLATE NOCASE, r.id`;
   return rows.map((row) => ({ ...row, courses: row.courses ? row.courses.split("\u001f") : [] }));
 });
+
+// Import answers the app can explain: no recipe there (422), or the model is down (503).
+const importErrors = <R,>(effect: Effect.Effect<Response, AppError | SqlError | NoRecipe | AiFailed, R>) =>
+  effect.pipe(
+    Effect.catchTag("NoRecipe", (error: NoRecipe) => {
+      console.warn("Recipe import found nothing", error.reason, error.detail ?? "");
+      return Effect.succeed(json({ error: "NoRecipe", reason: error.reason }, 422));
+    }),
+    Effect.catchTag("AiFailed", (error: AiFailed) => {
+      console.error("Import AI failed", error.reason, error.cause);
+      return Effect.succeed(json({ error: "AiUnavailable", reason: error.reason }, 503));
+    }),
+  );
 
 const SortParam = Schema.optional(Schema.Literals(["asc", "desc"]));
 const query = (url: URL) => Object.fromEntries(url.searchParams);
@@ -212,6 +226,31 @@ const routes: ReadonlyArray<ApiRoute> = [
           return Effect.succeed(json({ error: "AiUnavailable", reason: error.reason }, 503));
         }),
       ),
+  },
+  {
+    // Add a recipe from a link: { url } back as a filled-in form to review.
+    // Nothing is saved. 422 when there's no recipe to be had there.
+    method: "POST",
+    pattern: /^recipe-import\/link$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json({ recipe: yield* importFromLink(user, body, askWorkersAi) });
+      }).pipe(importErrors),
+  },
+  {
+    // Add a recipe from photos: { photos: [{ type, data (base64) }] }, up to 4
+    // pages in order, already shrunk by the app.
+    method: "POST",
+    pattern: /^recipe-import\/photos$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        if (Number(request.headers.get("Content-Length") ?? "0") > 20_000_000) return json({ error: "InvalidInput", fieldErrors: { photos: "Those photos are too big" } }, 413);
+        const body = yield* readJson(request);
+        return json({ recipe: yield* importFromPhotos(user, body, askWorkersAi) });
+      }).pipe(importErrors),
   },
   {
     // What the edit screen starts from: raw instructions, saved timers and tag ids.
