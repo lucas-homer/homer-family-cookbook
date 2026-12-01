@@ -208,6 +208,26 @@ describe("talk it through", () => {
     ]);
   });
 
+  it("puts a correction answered as only the changed step back in its place (Dec 1 NYT white beans log)", () => {
+    const step = (text: string, timerMinutes: number | null = null) => ({ text, timerMinutes });
+    const pressure = (n: number) =>
+      `Add the stock, using 7 cups if you have a 6-quart pressure cooker or 8 cups if you have an 8-quart pressure cooker. Season with ½ teaspoon salt. Stir in the beans, wheat berries and Parmesan rind. Cover and set steam valve to sealed position. Pressure cook on high for ${n} minutes.`;
+    const steps = [
+      step("Using the sauté function, heat the oil. Add the onion, carrot and celery and cook, stirring, until softened, about 5 minutes.", 5),
+      step(pressure(70), 70),
+      step("Allow the pressure to release naturally for 15 minutes, then manually release the remaining pressure.", 15),
+      step("Before serving, discard the Parmesan rind, season with salt and pepper, and drizzle with olive oil."),
+    ];
+    const form = { ...blank, title: "Pressure Cooker White Beans", steps };
+    const fixed = [steps[0]!, step(pressure(80), 80), steps[2]!, steps[3]!];
+    // The model answered steps with only the edited step; it used to be added as a fifth step.
+    for (const phrase of ["Instead of 70 minutes, I always do 80 minutes", "Instead of 70 minutes I usually do 80 minutes upfront"]) {
+      expect(cleanAnswer({ form: { steps: [step(pressure(80), 80)] } }, { section: "steps", form, phrase }, []).form.steps).toEqual(fixed);
+    }
+    // A changed number the cook didn't say isn't taken.
+    expect(cleanAnswer({ form: { steps: [step(pressure(90), 90)] } }, { section: "steps", form, phrase: "Instead of 70 minutes, I always do 80 minutes" }, []).form.steps).toEqual(steps);
+  });
+
   it("corrects one detail on an imported-size recipe and leaves every other row as it was", () => {
     const step = (text: string, timerMinutes: number | null = null) => ({ text, timerMinutes });
     const ingredients = [

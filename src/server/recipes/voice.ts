@@ -176,11 +176,45 @@ export function cleanAnswer(answer: unknown, sent: { section: VoiceSection; form
     // paraphrase) keeps the older rule below.
     return unlike || (!asked && revising) ? null : out;
   };
+  // The model sometimes answers a correction with only the row it changed
+  // (Dec 1: "instead of 70 minutes, I always do 80" came back as a one-step
+  // list, and the merge below added it as a copy of step 2). Put each such
+  // row in the place of the row it reads like, when what changed is
+  // something the cook said; a change they didn't say is dropped. Only for a
+  // correction ("instead", "actually"): otherwise a new step that reads like
+  // an old one ("bake 10 more minutes") is just new. Any row that matches
+  // nothing leaves it to the merge.
+  const patch = <T,>(next: readonly T[], old: readonly T[], text: (r: T) => string): readonly T[] | null => {
+    if (!correcting || !next.length || next.length >= old.length) return null;
+    const out = [...old];
+    const used = new Set<number>();
+    let changed = 0;
+    for (const n of next) {
+      const after = wordSet(text(n));
+      let best = -1;
+      let bestScore = 0;
+      old.forEach((o, i) => {
+        if (used.has(i)) return;
+        const before = wordSet(text(o));
+        const shared = [...after].filter((w) => before.has(w)).length;
+        const score = shared / Math.max(before.size, after.size, 1);
+        if (score > bestScore) [best, bestScore] = [i, score];
+      });
+      if (best < 0 || bestScore < 0.5) return null;
+      used.add(best);
+      if (text(n) === text(old[best]!)) continue;
+      changed++;
+      const before = wordSet(text(old[best]!));
+      if ([...after].some((w) => !before.has(w) && saidWords.has(w))) out[best] = n;
+    }
+    // Rows that all came back as they were are a removal, below.
+    return changed ? out : null;
+  };
   const mergeRows = <T,>(next: T[], given: boolean, old: readonly T[], key: (r: T) => string, finishes: (last: T, r: T) => boolean, text: (r: T) => string = key): readonly T[] => {
     if (!given) return old;
     // Rows taken out ("remove the salt") are a removal, below; otherwise a
     // same-length list is an edit in place or nothing.
-    const edited = inPlace(next, old, text);
+    const edited = inPlace(next, old, text) ?? patch(next, old, text);
     if (edited) return edited;
     if (correcting) {
       // Recipe steps are full of these words ("Remove the dough from the
