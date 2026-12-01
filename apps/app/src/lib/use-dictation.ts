@@ -25,6 +25,19 @@ export const HINTS: Record<Section, string> = {
   Steps: "Say each step. “Next step” starts the next one.",
 };
 
+/** When the tab already has content (editing, or an imported recipe): say what to change. */
+export const FIX_HINTS: Record<Section, string> = {
+  Basics: "Say what to change, like “it makes two dozen” or “add the Christmas tag.”",
+  Ingredients: "Say what to fix, like “make it three cups of flour” or “add a pinch of salt.”",
+  Steps: "Say what to fix, like “bake it for 25 minutes” or “add a step: let it cool.”",
+};
+
+function hasContent(draft: Draft, section: Section) {
+  if (section === "Basics") return !!draft.title.trim();
+  if (section === "Ingredients") return draft.ingredients.some((i) => i.name.trim());
+  return draft.steps.some((st) => st.text.trim());
+}
+
 type Options = {
   token: string | null;
   draft: Draft;
@@ -199,7 +212,7 @@ export function useDictation({ token, draft, setDraft, tags, section, setSection
     /** What each answer did, newest last. */
     toasts,
     /** What to show in the voice bar now. */
-    transcript: interim ? `“…${interim}”` : busy ? "Filling it in…" : HINTS[section],
+    transcript: interim ? `“…${interim}”` : busy ? "Filling it in…" : (hasContent(draft, section) ? FIX_HINTS : HINTS)[section],
   };
 }
 
