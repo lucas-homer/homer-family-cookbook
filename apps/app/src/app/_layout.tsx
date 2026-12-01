@@ -18,6 +18,7 @@ import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { FloatingTimers } from "@/components/floating-timers";
+import { WebShell } from "@/components/web-shell";
 import { AuthProvider } from "@/lib/auth";
 import { CookingProvider } from "@/lib/cooking";
 import { TimersProvider } from "@/lib/timers";
@@ -74,16 +75,19 @@ export default function RootLayout() {
         <AuthProvider>
           <CookingProvider>
           <TimersProvider>
+          <WebShell>
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="recipe/[id]" />
             <Stack.Screen name="sign-in" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="join/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
+            <Stack.Screen name="reset-password/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
             {/* No swipe to dismiss: Cancel asks before throwing a recipe away. */}
             <Stack.Screen name="new-recipe" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="edit-recipe/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
           </Stack>
+          </WebShell>
           <FloatingTimers />
           <StatusBar style="auto" />
           </TimersProvider>

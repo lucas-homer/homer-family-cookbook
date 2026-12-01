@@ -33,6 +33,9 @@ export function useRecipe(id: string) {
   return { q, key };
 }
 
+const TWO_COLUMN_MIN = 860;
+const MAX_WIDTH = 1080;
+
 // One recipe: its own screen on iPhone, the right-hand pane on iPad.
 // `onBack` is left out in the iPad pane, which has no Back button.
 export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }) {
@@ -44,6 +47,11 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
   const timers = useTimers();
   const timerRoom = useTimerRoom();
   const [checked, setChecked] = React.useState<Set<string>>(new Set());
+  // Wide panes (desktop browsers, a big iPad in landscape) put the ingredients
+  // beside the steps, and cap the line length.
+  const [width, setWidth] = React.useState(0);
+  const twoColumn = width >= TWO_COLUMN_MIN;
+  const pad = width >= TWO_COLUMN_MIN ? 40 : 18;
 
   const favorite = useMutation({
     mutationFn: (next: boolean) => api.setFavorite(token!, id, next),
@@ -65,7 +73,10 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
 
   return (
     <View className="flex-1 bg-background">
-      <ScrollView contentContainerStyle={{ paddingTop: top, paddingHorizontal: 18, paddingBottom: 80 + timerRoom }}>
+      <ScrollView
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        contentContainerStyle={{ paddingTop: top, paddingHorizontal: pad, paddingBottom: 80 + timerRoom, width: "100%", maxWidth: MAX_WIDTH + pad * 2, alignSelf: "center" }}
+      >
         <Toolbar
           left={onBack ? <IconButton icon="back" label="Back" onPress={onBack} /> : null}
           right={
@@ -99,7 +110,8 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
               <Button
                 label={cooking.session?.recipeId === id ? `Keep cooking · step ${cooking.session.step + 1}` : "Start cooking"}
                 icon="pot"
-                block
+                block={!twoColumn}
+                className={twoColumn ? "self-start px-8" : undefined}
                 onPress={() => startCooking(data.recipe.title)}
               />
             ) : null}
@@ -112,6 +124,58 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
             ) : null}
             {data.recipe.background ? <Text variant="callout">{data.recipe.background}</Text> : null}
 
+            {twoColumn ? (
+              <View className="mt-2 flex-row items-start gap-10">
+                <View style={{ width: 340 }} className="gap-4">
+            {data.recipe.ingredients.length ? (
+              <>
+                <Text variant="title2" className="mt-0">
+                  Ingredients
+                </Text>
+                <View className="overflow-hidden rounded-card bg-card">
+                  {data.recipe.ingredients.map((ing) => (
+                    <IngredientRow
+                      key={ing.id}
+                      quantity={ing.quantity ?? undefined}
+                      name={ing.name}
+                      checked={checked.has(ing.id)}
+                      onToggle={() =>
+                        setChecked((s) => {
+                          const n = new Set(s);
+                          if (n.has(ing.id)) n.delete(ing.id);
+                          else n.add(ing.id);
+                          return n;
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
+
+                </View>
+                <View className="flex-1 gap-4">
+            <Text variant="title2" className="mt-0">
+              Steps
+            </Text>
+            <View className="gap-3">
+              {steps.map((step, i) => (
+                <StepRow
+                  key={i}
+                  number={i + 1}
+                  text={step.text}
+                  timer={step.timers[0]?.label}
+                  onTimerPress={() => {
+                    const t = step.timers[0];
+                    if (t) void timers.start({ label: `Step ${i + 1} · ${t.label}`, seconds: t.seconds, recipeId: id, recipeTitle: data.recipe.title });
+                  }}
+                />
+              ))}
+            </View>
+                </View>
+              </View>
+            ) : (
+              <>
             {data.recipe.ingredients.length ? (
               <>
                 <Text variant="title2" className="mt-2">
@@ -155,6 +219,8 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
                 />
               ))}
             </View>
+              </>
+            )}
           </View>
         ) : null}
       </ScrollView>

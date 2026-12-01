@@ -27,6 +27,7 @@ import { Route as CategoriesCategoryIdRouteImport } from './routes/categories.$c
 import { Route as FavoritesIndexRouteImport } from './routes/favorites.index'
 import { Route as FavoritesCategoryIdRouteImport } from './routes/favorites.$categoryId'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as PreviewSplatRouteImport } from './routes/preview.$'
 import { Route as RecipesRecipeIdRouteImport } from './routes/recipes.$recipeId_'
 import { Route as RecipesNewRouteImport } from './routes/recipes.new'
 import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
@@ -124,6 +125,11 @@ const JoinTokenRoute = JoinTokenRouteImport.update({
   path: '/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PreviewSplatRoute = PreviewSplatRouteImport.update({
+  id: '/preview/$',
+  path: '/preview/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecipesRecipeIdRoute = RecipesRecipeIdRouteImport.update({
   id: '/recipes/$recipeId_',
   path: '/recipes/$recipeId',
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/favorites/$categoryId': typeof FavoritesCategoryIdRoute
   '/join/$token': typeof JoinTokenRoute
+  '/preview/$': typeof PreviewSplatRoute
   '/recipes/$recipeId': typeof RecipesRecipeIdRoute
   '/recipes/new': typeof RecipesNewRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/favorites/$categoryId': typeof FavoritesCategoryIdRoute
   '/join/$token': typeof JoinTokenRoute
+  '/preview/$': typeof PreviewSplatRoute
   '/recipes/$recipeId': typeof RecipesRecipeIdRoute
   '/recipes/new': typeof RecipesNewRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
@@ -216,6 +224,7 @@ export interface FileRoutesById {
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/favorites/$categoryId': typeof FavoritesCategoryIdRoute
   '/join/$token': typeof JoinTokenRoute
+  '/preview/$': typeof PreviewSplatRoute
   '/recipes/$recipeId_': typeof RecipesRecipeIdRoute
   '/recipes/new': typeof RecipesNewRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
@@ -243,6 +252,7 @@ export interface FileRouteTypes {
     | '/categories/$categoryId'
     | '/favorites/$categoryId'
     | '/join/$token'
+    | '/preview/$'
     | '/recipes/$recipeId'
     | '/recipes/new'
     | '/reset-password/$token'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/categories/$categoryId'
     | '/favorites/$categoryId'
     | '/join/$token'
+    | '/preview/$'
     | '/recipes/$recipeId'
     | '/recipes/new'
     | '/reset-password/$token'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/categories/$categoryId'
     | '/favorites/$categoryId'
     | '/join/$token'
+    | '/preview/$'
     | '/recipes/$recipeId_'
     | '/recipes/new'
     | '/reset-password/$token'
@@ -315,6 +327,7 @@ export interface RootRouteChildren {
   AdminCategoriesRoute: typeof AdminCategoriesRoute
   AdminInvitesRoute: typeof AdminInvitesRoute
   JoinTokenRoute: typeof JoinTokenRoute
+  PreviewSplatRoute: typeof PreviewSplatRoute
   RecipesRecipeIdRoute: typeof RecipesRecipeIdRoute
   RecipesNewRoute: typeof RecipesNewRoute
   ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
@@ -450,6 +463,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/preview/$': {
+      id: '/preview/$'
+      path: '/preview/$'
+      fullPath: '/preview/$'
+      preLoaderRoute: typeof PreviewSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recipes/$recipeId_': {
       id: '/recipes/$recipeId_'
       path: '/recipes/$recipeId'
@@ -532,6 +552,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCategoriesRoute: AdminCategoriesRoute,
   AdminInvitesRoute: AdminInvitesRoute,
   JoinTokenRoute: JoinTokenRoute,
+  PreviewSplatRoute: PreviewSplatRoute,
   RecipesRecipeIdRoute: RecipesRecipeIdRoute,
   RecipesNewRoute: RecipesNewRoute,
   ResetPasswordTokenRoute: ResetPasswordTokenRoute,

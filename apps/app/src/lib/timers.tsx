@@ -4,6 +4,7 @@ import * as React from "react";
 import { Platform } from "react-native";
 
 import { timerActivities, type LiveActivity, type TimerActivityProps } from "./timer-activity";
+import { askToNotify, useWebTimerAlarm } from "./web-alarm";
 
 // Cook-mode timers. Several can run at once, across recipes. Each running
 // timer has a local notification scheduled for when it ends, so it goes off
@@ -12,6 +13,8 @@ import { timerActivities, type LiveActivity, type TimerActivityProps } from "./t
 // device, so timers survive the app being quit. On iOS each running timer
 // also has a Live Activity: a countdown on the lock screen and in the Dynamic
 // Island (see timer-activity.tsx).
+//
+// On the web, the open page chimes and notifies instead (web-alarm.web.ts).
 //
 // Later: AlarmKit countdowns.
 
@@ -180,6 +183,7 @@ export function TimersProvider({ children }: { children: React.ReactNode }) {
     () => ({
       timers,
       start: async ({ label, seconds, recipeId, recipeTitle }) => {
+        askToNotify();
         const t: Timer = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           label,
@@ -236,6 +240,8 @@ export function TimersProvider({ children }: { children: React.ReactNode }) {
     }),
     [timers, save, patch],
   );
+
+  useWebTimerAlarm(timers);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -10,12 +10,14 @@ import { pickMedia, uploadMedia, type Source } from "@/lib/media";
 import { useTheme } from "@/theme/use-theme";
 
 const HEIGHT = 260;
+/** Wide panes (desktop browsers, iPad landscape) get a taller photo, about 2:1. */
+const heightFor = (width: number) => (width >= 700 ? Math.round(Math.min(480, width * 0.5)) : HEIGHT);
 const MAX = 12;
 
 function MediaVideo({ id, width }: { id: string; width: number }) {
   const player = useVideoPlayer(mediaUrl(id));
   return (
-    <View className="overflow-hidden rounded-card bg-muted" style={{ width, height: HEIGHT }}>
+    <View className="overflow-hidden rounded-card bg-muted" style={{ width, height: heightFor(width) }}>
       <VideoView player={player} nativeControls contentFit="cover" style={{ width: "100%", height: "100%" }} />
     </View>
   );
@@ -105,7 +107,7 @@ export function RecipeMediaGallery({ recipeId, title, media, canEdit }: { recipe
               <MediaVideo id={m.id} width={width} />
             ) : (
               <Pressable accessibilityRole="button" accessibilityLabel={`View photo ${i + 1} of ${title} full size`} onPress={() => setViewing(i)}>
-                <Photo source={{ uri: mediaUrl(m.id) }} alt={`Photo ${i + 1} of ${title}`} height={HEIGHT} width={width} rounded="card" />
+                <Photo source={{ uri: mediaUrl(m.id) }} alt={`Photo ${i + 1} of ${title}`} height={heightFor(width)} width={width} rounded="card" />
               </Pressable>
             )}
             <View className="absolute bottom-2 right-2">

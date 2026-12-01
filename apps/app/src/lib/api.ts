@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { recipeSteps } from "@shared/recipe-steps";
 
 // Client for the Worker's JSON API (src/server/api/handler.ts in the site).
@@ -6,8 +7,10 @@ import { recipeSteps } from "@shared/recipe-steps";
 
 const DEFAULT_API = "https://homerfamilycookbook.com";
 // EXPO_PUBLIC_API_URL points a dev build at a local Worker (npm run dev in the repo root).
+// The web build is served by the Worker itself, so it calls its own origin.
+const webOrigin = Platform.OS === "web" && typeof window !== "undefined" ? window.location.origin : undefined;
 export const API_URL: string =
-  process.env.EXPO_PUBLIC_API_URL || (Constants.expoConfig?.extra?.apiUrl as string | undefined) || DEFAULT_API;
+  process.env.EXPO_PUBLIC_API_URL || webOrigin || (Constants.expoConfig?.extra?.apiUrl as string | undefined) || DEFAULT_API;
 
 export type Role = "ADMIN" | "MEMBER";
 export interface User {
@@ -154,6 +157,72 @@ export function coverOf(r: Pick<RecipeSummary, "coverMediaId">) {
 }
 
 /** Endpoints, by name. Each takes the token when the endpoint uses one. */
+export type InviteStatus = "pending" | "used" | "expired";
+export interface AdminInvite {
+  id: string;
+  email: string | null;
+  role: Role;
+  status: InviteStatus;
+  createdAt: string;
+  expiresAt: string;
+  usedAt: string | null;
+  maxUses: number;
+  useCount: number;
+  createdByName: string | null;
+  usedByName: string | null;
+}
+export type InviteSendResult =
+  | { email: string; status: "sent" | "not-sent"; link: string; expiresAt: string }
+  | { email: string; status: "has-account" | "invalid" };
+export interface AdminPerson {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string | null;
+  role: Role;
+  createdAt: string;
+  recipeCount: number;
+  favoriteCount: number;
+  lastActiveAt: string | null;
+  sessionCount: number;
+}
+export interface AdminTag {
+  id: string;
+  name: string;
+  description: string | null;
+  tagGroup: string;
+  recipeCount: number;
+}
+export interface AdminOverview {
+  counts: { recipes: number; people: number; photos: number; recipesThisMonth: number; openInvites: number; recipesWithoutPhotos: number };
+  recentRecipes: (RecipeSummary & { createdAt: string })[];
+  newestPeople: { id: string; firstName: string; lastName: string | null; createdAt: string }[];
+}
+
+/** Admin dashboard calls. Every one needs an admin's token. */
+export const adminApi = {
+  overview: (token: string) => request<AdminOverview>("admin/overview", { token }),
+  people: (token: string) => request<{ people: AdminPerson[] }>("admin/people", { token }),
+  setRole: (token: string, userId: string, role: Role) =>
+    request<{ id: string; role: Role }>(`admin/people/${encodeURIComponent(userId)}/role`, { method: "PUT", token, body: { role } }),
+  signOutEverywhere: (token: string, userId: string) =>
+    request<{ signedOut: number }>(`admin/people/${encodeURIComponent(userId)}/sessions`, { method: "DELETE", token }),
+  sendPasswordReset: (token: string, userId: string) =>
+    request<{ ok: true }>(`admin/people/${encodeURIComponent(userId)}/password-reset`, { method: "POST", token }),
+  recipesWithoutPhotos: (token: string) => request<{ recipes: (RecipeSummary & { createdAt: string })[] }>("admin/recipes/without-photos", { token }),
+  invites: (token: string) => request<{ invites: AdminInvite[] }>("admin/invites", { token }),
+  createInvite: (token: string, body: { email: string; role: Role; expiresInDays: number; maxUses?: number }) =>
+    request<{ id: string; expiresAt: string; url: string }>("admin/invites", { method: "POST", token, body }),
+  sendInvites: (token: string, body: { emails: string; role: Role; expiresInDays: number; message: string }) =>
+    request<{ results: InviteSendResult[] }>("admin/invites/send", { method: "POST", token, body }),
+  revokeInvite: (token: string, id: string) => request<void>(`admin/invites/${encodeURIComponent(id)}`, { method: "DELETE", token }),
+  tags: (token: string) => request<{ tags: AdminTag[] }>("admin/tags", { token }),
+  createTag: (token: string, body: { name: string; description: string; tagGroup: string }) =>
+    request<{ id: string; name: string }>("admin/tags", { method: "POST", token, body }),
+  updateTag: (token: string, id: string, body: { name: string; description: string; tagGroup: string }) =>
+    request<{ id: string; name: string }>(`admin/tags/${encodeURIComponent(id)}`, { method: "PUT", token, body }),
+};
+
 export const api = {
   signIn: (email: string, password: string) =>
     request<{ token: string; expiresAt: string; user: User }>("auth/token", { method: "POST", body: { email, password } }),
@@ -163,6 +232,9 @@ export const api = {
   join: (body: { token: string; email: string; firstName: string; lastName: string; password: string }) =>
     request<{ token: string; expiresAt: string; user: User }>("auth/join", { method: "POST", body }),
   requestPasswordReset: (email: string) => request<{ ok: true }>("auth/password-reset", { method: "POST", body: { email } }),
+  resetLinkOpen: (resetToken: string) => request<{ open: boolean }>(`auth/password-reset/${encodeURIComponent(resetToken)}`),
+  resetPassword: (resetToken: string, password: string) =>
+    request<{ token: string; expiresAt: string; user: User }>(`auth/password-reset/${encodeURIComponent(resetToken)}`, { method: "POST", body: { password } }),
   me: (token: string) => request<{ user: User }>("me", { token }),
   /** Deletes the signed-in account (needs the password again). */
   deleteAccount: (token: string, password: string) => request<void>("me", { method: "DELETE", token, body: { password } }),

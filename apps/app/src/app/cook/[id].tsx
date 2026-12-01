@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRecipe } from "@/components/recipe-detail";
 import { LoadError, Loading, useTopInset } from "@/components/screen";
@@ -41,6 +41,33 @@ export default function Cook() {
   const last = step >= steps.length - 1;
   const go = (next: number) => update({ step: next });
 
+  // Wide browser windows: ingredients stay beside the step, and the keyboard
+  // works (arrows or space for the next step, Escape to close).
+  const { width } = useWindowDimensions();
+  const wide = Platform.OS === "web" && width >= 1024;
+  const keys = React.useRef({ go, close, step, last, count: steps.length });
+  React.useEffect(() => {
+    keys.current = { go, close, step, last, count: steps.length };
+  });
+  React.useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      const k = keys.current;
+      if ((e.key === "ArrowRight" || e.key === " ") && !k.last && k.count) {
+        e.preventDefault();
+        k.go(k.step + 1);
+      } else if (e.key === "ArrowLeft" && k.step > 0) {
+        k.go(k.step - 1);
+      } else if (e.key === "Escape") {
+        k.close();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const toggle = (ingredientId: string) => {
     const n = new Set(checked);
     if (n.has(ingredientId)) n.delete(ingredientId);
@@ -61,7 +88,7 @@ export default function Cook() {
             ) : null
           }
           right={
-            data?.recipe.ingredients.length ? (
+            data?.recipe.ingredients.length && !wide ? (
               <IconButton
                 icon={showIngredients ? "pot" : "book"}
                 label={showIngredients ? "Show steps" : "Show ingredients"}
@@ -88,6 +115,11 @@ export default function Cook() {
               No timers running.
             </Text>
           )}
+          {Platform.OS === "web" ? (
+            <Text variant="footnote" className="mt-3 text-muted-foreground">
+              Timers ring while this page is open. Keep the tab open, or use the iPhone app for alerts on the lock screen.
+            </Text>
+          ) : null}
           <Button label="Back to the steps" variant="text" size="sm" className="mt-3" onPress={() => setPanel("steps")} />
         </ScrollView>
       ) : showIngredients ? (
@@ -108,6 +140,48 @@ export default function Cook() {
           </View>
         </ScrollView>
       ) : steps.length ? (
+        wide ? (
+          <View className="flex-1 flex-row self-center" style={{ width: "100%", maxWidth: 1180 }}>
+            {data.recipe.ingredients.length ? (
+              <ScrollView style={{ width: 360, flexGrow: 0 }} contentContainerStyle={{ paddingLeft: 32, paddingRight: 8, paddingTop: 16, paddingBottom: 140 + stackRoom + bottom }}>
+                <Text variant="title2" className="mb-3">
+                  Ingredients
+                </Text>
+                <View className="overflow-hidden rounded-card bg-card">
+                  {data.recipe.ingredients.map((ing) => (
+                    <IngredientRow key={ing.id} quantity={ing.quantity ?? undefined} name={ing.name} checked={checked.has(ing.id)} onToggle={() => toggle(ing.id)} />
+                  ))}
+                </View>
+              </ScrollView>
+            ) : null}
+            <View className="flex-1 px-6">
+              <SwipePager index={step} count={steps.length} onChange={go} className="flex-1">
+                <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 140 + stackRoom + bottom }}>
+                  <StepProgress total={steps.length} current={step + 1} />
+                  <Text className="mt-6 text-subhead font-semibold text-primary">
+                    Step {step + 1} of {steps.length}
+                  </Text>
+                  <Text variant="step" className="mt-2">
+                    {steps[step]?.text}
+                  </Text>
+                  {steps[step]?.timers.length ? (
+                    <View className="mt-5 flex-row flex-wrap gap-2">
+                      {steps[step]!.timers.map((t) => (
+                        <TimerChip
+                          key={t.seconds}
+                          label={t.label}
+                          onPress={() =>
+                            void timers.start({ label: `Step ${step + 1} · ${t.label}`, seconds: t.seconds, recipeId: id, recipeTitle: data.recipe.title })
+                          }
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                </ScrollView>
+              </SwipePager>
+            </View>
+          </View>
+        ) : (
         <SwipePager index={step} count={steps.length} onChange={go} className="flex-1">
           <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 16, paddingBottom: 140 + stackRoom + bottom }}>
             <StepProgress total={steps.length} current={step + 1} />
@@ -132,6 +206,7 @@ export default function Cook() {
             ) : null}
           </ScrollView>
         </SwipePager>
+        )
       ) : (
         <View className="px-[22px] pt-6">
           <Text variant="callout" className="text-muted-foreground">
@@ -141,7 +216,10 @@ export default function Cook() {
       )}
 
       {data && steps.length && panel === "steps" ? (
-        <Glass className="absolute left-2.5 right-2.5 gap-3 rounded-[40px] px-5 pb-[18px] pt-4" style={{ bottom: Math.max(bottom, 12) }}>
+        <Glass
+          className="absolute left-2.5 right-2.5 gap-3 rounded-[40px] px-5 pb-[18px] pt-4"
+          style={[{ bottom: Math.max(bottom, 12) }, wide ? { left: "50%", right: undefined, width: 640, transform: [{ translateX: -320 }] } : null]}
+        >
           <TimerStack recipeId={id} onShowAll={() => setPanel("timers")} />
           <View className="flex-row gap-2.5">
           <View className="flex-1">

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import * as React from "react";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useTheme, type ColorToken } from "@/theme";
@@ -55,6 +56,13 @@ export type IconProps = {
   filled?: boolean;
 };
 
+// Icons are decoration; their button or row carries the label. react-native-web
+// doesn't know the native props, so the web gets aria-hidden instead.
+const hidden =
+  Platform.OS === "web"
+    ? ({ "aria-hidden": true } as object)
+    : { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const };
+
 export function Icon({ name, size = 20, color = "foreground", strokeWidth = 2, filled = false }: IconProps) {
   const { colors } = useTheme();
   const c = (colors as Record<string, string>)[color] ?? color;
@@ -68,8 +76,7 @@ export function Icon({ name, size = 20, color = "foreground", strokeWidth = 2, f
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      {...hidden}
     >
       {paths[name]}
     </Svg>
