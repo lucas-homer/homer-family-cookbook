@@ -6,3 +6,7 @@ dist
 .tanstack
 .import
 public/preview
+# The app's web build (pnpm build:web)
+public/_expo
+public/assets
+public/app

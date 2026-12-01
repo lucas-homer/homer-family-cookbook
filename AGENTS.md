@@ -4,8 +4,9 @@ Family recipe site on Cloudflare Workers + D1. Being ported from the old Remix/F
 
 ## Stack
 - TanStack Start (React 19) on Workers via `@cloudflare/vite-plugin`. Routes are files in `src/routes/`. `src/routeTree.gen.ts` is generated.
+- The website's pages are the Expo app's web build (`apps/app`), not TanStack pages: `pnpm build:web` copies it into `public/_expo`, `public/assets` and `public/app/index.html` (gitignored), and `src/routes/$.ts` + `src/server/web-app.ts` serve it for every path, with link previews and redirects from old addresses. The site itself only serves `/api/v1`, `/privacy`, `/logout` and `/.well-known`. New pages and features go in `apps/app`.
 - Effect 4 on the server. DB access goes through `SqlClient` from `effect/sql/SqlClient`, backed by `@effect/sql-d1` (`src/server/runtime.ts`). SQL columns are snake_case and results come back camelCase.
-- Server functions/loaders call `runServer(effect)` from `src/server/run.ts`, which maps the domain errors in `src/server/errors.ts` to notFound / redirect to /login / 403.
+- Server functions/loaders call `runServer(effect)` from `src/server/run.ts`, which maps the domain errors in `src/server/errors.ts` to notFound / redirect to /sign-in / 403.
 - Who is signed in: `getOptionalUser`, `requireUser` and `requireAdmin` from `src/server/auth/current-user.ts`.
 - Keep Effect logic in plain modules that take the `SessionUser` as an argument, and put `createServerFn` wrappers (which call `requireUser`) in separate `*.functions.ts` files. `current-user.ts` imports `@tanstack/react-start/server`, which vitest can't load, so tests import only the plain modules.
 - CSRF: TanStack Start's built-in cross-site check for server functions applies only while there is no `src/start.ts`. If you add one, include `createCsrfMiddleware`. Auth functions and POST `/logout` also run their own same-origin check (`src/server/auth/csrf.ts`).

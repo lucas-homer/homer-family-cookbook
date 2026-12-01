@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 // Privacy policy for the website and the iOS app (App Store Connect links here).
 // Keep it true to what the code does: update it when data handling changes.
@@ -53,11 +53,11 @@ function Privacy() {
 
       <h2 className="mb-2 mt-8 text-2xl">Deleting your account</h2>
       <p className="mb-6">
-        You can delete your account any time: on the website from{" "}
-        <Link to="/profile" className="underline underline-offset-4">
-          your profile
-        </Link>
-        , or in the app from the Account screen. That removes your email, password, sessions, favorites and recently
+        You can delete your account any time from the{" "}
+        <a href="/sign-in" className="underline underline-offset-4">
+          Account
+        </a>{" "}
+        screen, on the website or in the app. That removes your email, password, sessions, favorites and recently
         viewed right away. Recipes, notes and photos you added stay in the family cookbook under your name; ask a family
         admin if you'd like any of them removed.
       </p>

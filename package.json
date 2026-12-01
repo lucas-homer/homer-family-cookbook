@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build:web": "pnpm --filter app export:web",
+    "build:web": "node scripts/web-build.mjs",
     "build": "pnpm build:web && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

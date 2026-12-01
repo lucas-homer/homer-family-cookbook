@@ -19,7 +19,7 @@ export async function runServer<A>(effect: Effect.Effect<A, AppError | SqlError,
       case "NotFound":
         throw notFound();
       case "Unauthenticated":
-        throw redirect({ to: "/login" });
+        throw redirect({ href: "/sign-in" });
       case "Forbidden":
         throw new Response(error.reason, { status: 403 });
       case "InvalidInput":
