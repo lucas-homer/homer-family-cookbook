@@ -185,6 +185,35 @@ export function siteName(html: string, url: URL, recipe: Record<string, unknown>
 
 const sourceStory = (site: string, url: URL) => `From ${site}: ${url.href}`;
 
+const FRACTIONS: ReadonlyArray<[number, string]> = [
+  [1 / 8, "⅛"],
+  [1 / 4, "¼"],
+  [1 / 3, "⅓"],
+  [1 / 2, "½"],
+  [2 / 3, "⅔"],
+  [3 / 4, "¾"],
+  [7 / 8, "⅞"],
+];
+
+/**
+ * Decimal amounts written the way a cook writes them: "0.25 teaspoon" → "¼
+ * teaspoon", "2.3333332538605 cups" → "2 ⅓ cups" (some sites store amounts
+ * as floats). A decimal that isn't a kitchen fraction is just rounded: "1.4".
+ */
+export function tidyAmount(qty: string): string {
+  return qty.replace(/\d*\.\d+/g, (m) => {
+    const n = Number(m);
+    if (!Number.isFinite(n)) return m;
+    const whole = Math.floor(n);
+    const rest = n - whole;
+    if (rest < 0.02) return String(whole);
+    if (rest > 0.98) return String(whole + 1);
+    const near = FRACTIONS.find(([v]) => Math.abs(v - rest) < 0.02);
+    if (!near) return String(Math.round(n * 100) / 100);
+    return whole ? `${whole} ${near[1]}` : near[1];
+  });
+}
+
 export function recipeFromJsonLd(recipe: Record<string, unknown>, tags: readonly Tag[]): Omit<ImportedRecipe, "story" | "via"> | null {
   const title = plain(recipe.name).slice(0, 200);
   const ingredients = asList(recipe.recipeIngredient ?? recipe.ingredients)
@@ -193,7 +222,7 @@ export function recipeFromJsonLd(recipe: Record<string, unknown>, tags: readonly
     .slice(0, MAX_ROWS)
     .map((line) => {
       const { quantity, name } = parseIngredientLine(line);
-      return { qty: quantity.slice(0, 100), item: name.slice(0, 200) };
+      return { qty: tidyAmount(quantity).slice(0, 100), item: name.slice(0, 200) };
     });
   const steps = instructionSteps(recipe.recipeInstructions).map((s) => s.slice(0, 2_000));
   if (!title || !ingredients.length || !steps.length) return null;
@@ -303,7 +332,7 @@ export function cleanImport(answer: unknown, tags: readonly Tag[]): Omit<Importe
   const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.name]));
   const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, MAX_ROWS) : []);
   const ingredients = list(a.ingredients)
-    .map((r) => ({ qty: str((r as Record<string, unknown>)?.qty, 100), item: str((r as Record<string, unknown>)?.item, 200) }))
+    .map((r) => ({ qty: tidyAmount(str((r as Record<string, unknown>)?.qty, 100)), item: str((r as Record<string, unknown>)?.item, 200) }))
     .filter((r) => r.item);
   const steps = list(a.steps)
     .map((s) => str(typeof s === "object" && s ? (s as { text?: unknown }).text : s, 2_000).replace(/^(step\s*)?\d+[.):]\s*/i, ""))

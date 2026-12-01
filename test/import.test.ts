@@ -14,6 +14,7 @@ import {
   photoPrompt,
   publicUrl,
   recipeFromJsonLd,
+  tidyAmount,
   tagsFromWords,
 } from "~/server/recipes/import";
 import { alice, run, runError } from "./edit-fixtures";
@@ -140,6 +141,20 @@ describe("recipe import: links", () => {
     expect(await runError(importFromLink(alice, { url: "  " }, ask, fetched(html)))).toMatchObject({ _tag: "InvalidInput" });
     const down: FetchPage = () => Effect.fail(new NoRecipe({ reason: "unreachable" }));
     expect(await runError(importFromLink(alice, { url: "https://example.com/" }, ask, down))).toMatchObject({ reason: "unreachable" });
+  });
+
+  it("writes decimal amounts as kitchen fractions", () => {
+    expect(["0.25 teaspoon", "0.75 cup", "2.3333332538605 cups", "1.5 lb", "1.0 cup", "1.4 kg", "2 to 2.5 cups", "350 g"].map(tidyAmount)).toEqual([
+      "¼ teaspoon",
+      "¾ cup",
+      "2 ⅓ cups",
+      "1 ½ lb",
+      "1 cup",
+      "1.4 kg",
+      "2 to 2 ½ cups",
+      "350 g",
+    ]);
+    expect(recipeFromJsonLd({ name: "Banana Bread", recipeIngredient: ["2.3333332538605 cups mashed bananas"], recipeInstructions: "Bake." }, TAGS)?.ingredients).toEqual([{ qty: "2 ⅓ cups", item: "mashed bananas" }]);
   });
 
   it("decodes entities and strips page chrome", () => {

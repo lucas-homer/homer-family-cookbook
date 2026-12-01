@@ -98,99 +98,102 @@ export default function ImportPhotosScreen() {
   return (
     <View className="flex-1 bg-grouped" style={{ paddingTop: top }}>
       <ImportHeader title="Scan a recipe" onCancel={cancel} />
-      {phase.kind === "reading" ? (
-        <Reading>
-          <View className="flex-row gap-3">
-            {pages.slice(0, 3).map((p, i) => (
-              <Photo key={p.uri} source={{ uri: p.uri }} alt={`Page ${i + 1}`} width={72} height={96} />
-            ))}
-          </View>
-        </Reading>
-      ) : phase.kind === "problem" ? (
-        <Problem
-          title={phase.title}
-          detail={phase.detail}
-          actions={[
-            { label: "Try again", icon: "camera", onPress: () => setPhase({ kind: "pick" }) },
-            { label: "Type or dictate it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
-          ]}
-        />
-      ) : (
-        <>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingBottom: 24 }}>
-            <Text variant="subhead" className="text-muted-foreground">
-              Add every page of the recipe, in order. Handwriting works.
-            </Text>
-            <View className="flex-row flex-wrap gap-3">
-              {pages.map((p, i) => (
-                <View key={p.uri} className="h-[150px] w-[31%] items-center justify-center overflow-hidden rounded-[16px] bg-card">
-                  <Photo source={{ uri: p.uri }} alt={`Page ${i + 1}`} width={84} height={112} />
-                  <View className="absolute left-2 top-2 h-[22px] w-[22px] items-center justify-center rounded-full bg-primary">
-                    <Text className="text-[12px] font-bold leading-[14px] text-primary-foreground">{i + 1}</Text>
+      {/* On iPad the screen keeps a phone-ish width, centred. */}
+      <View className="w-full max-w-[640px] flex-1 self-center">
+        {phase.kind === "reading" ? (
+          <Reading>
+            <View className="flex-row gap-3">
+              {pages.slice(0, 3).map((p, i) => (
+                <Photo key={p.uri} source={{ uri: p.uri }} alt={`Page ${i + 1}`} width={72} height={96} />
+              ))}
+            </View>
+          </Reading>
+        ) : phase.kind === "problem" ? (
+          <Problem
+            title={phase.title}
+            detail={phase.detail}
+            actions={[
+              { label: "Try again", icon: "camera", onPress: () => setPhase({ kind: "pick" }) },
+              { label: "Type or dictate it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
+            ]}
+          />
+        ) : (
+          <>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingBottom: 24 }}>
+              <Text variant="subhead" className="text-muted-foreground">
+                Add every page of the recipe, in order. Handwriting works.
+              </Text>
+              <View className="flex-row flex-wrap gap-3">
+                {pages.map((p, i) => (
+                  <View key={p.uri} className="h-[150px] w-[31%] items-center justify-center overflow-hidden rounded-[16px] bg-card">
+                    <Photo source={{ uri: p.uri }} alt={`Page ${i + 1}`} width={84} height={112} />
+                    <View className="absolute left-2 top-2 h-[22px] w-[22px] items-center justify-center rounded-full bg-primary">
+                      <Text className="text-[12px] font-bold leading-[14px] text-primary-foreground">{i + 1}</Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove page ${i + 1}`}
+                      hitSlop={6}
+                      onPress={() => setPages((all) => all.filter((x) => x !== p))}
+                      className="absolute right-1 top-1 h-[30px] w-[30px] items-center justify-center rounded-full bg-black/55"
+                    >
+                      <Icon name="x" size={14} strokeWidth={2.4} color="#ffffff" />
+                    </Pressable>
                   </View>
+                ))}
+                {Array.from({ length: preparing }, (_, i) => (
+                  <View key={`busy-${i}`} className="h-[150px] w-[31%] items-center justify-center rounded-[16px] bg-card">
+                    <ActivityIndicator color={colors.primary} />
+                  </View>
+                ))}
+                {room > 0 ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove page ${i + 1}`}
-                    hitSlop={6}
-                    onPress={() => setPages((all) => all.filter((x) => x !== p))}
-                    className="absolute right-1 top-1 h-[30px] w-[30px] items-center justify-center rounded-full bg-black/55"
+                    accessibilityLabel="Add page"
+                    onPress={() => void choosePhotos()}
+                    className="h-[150px] w-[31%] items-center justify-center gap-1.5 rounded-[16px] border-2 border-dashed border-border/20 active:opacity-70"
                   >
-                    <Icon name="x" size={14} strokeWidth={2.4} color="#ffffff" />
+                    <Icon name="plus" size={22} color="mutedForeground" />
+                    <Text className="text-[13px] font-semibold text-muted-foreground">Add page</Text>
                   </Pressable>
+                ) : null}
+              </View>
+              <View className="flex-row gap-2.5">
+                <View className="flex-1">
+                  <Button label="Take photo" icon="camera" variant="secondary" size="md" block disabled={room <= 0} onPress={() => void takePhoto()} />
                 </View>
-              ))}
-              {Array.from({ length: preparing }, (_, i) => (
-                <View key={`busy-${i}`} className="h-[150px] w-[31%] items-center justify-center rounded-[16px] bg-card">
-                  <ActivityIndicator color={colors.primary} />
+                <View className="flex-1">
+                  <Button label="Choose photos" icon="photo" variant="secondary" size="md" block disabled={room <= 0} onPress={() => void choosePhotos()} />
                 </View>
-              ))}
-              {room > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Add page"
-                  onPress={() => void choosePhotos()}
-                  className="h-[150px] w-[31%] items-center justify-center gap-1.5 rounded-[16px] border-2 border-dashed border-border/20 active:opacity-70"
-                >
-                  <Icon name="plus" size={22} color="mutedForeground" />
-                  <Text className="text-[13px] font-semibold text-muted-foreground">Add page</Text>
-                </Pressable>
-              ) : null}
+              </View>
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel="Keep these photos with the recipe"
+                accessibilityHint="Nice for remembering a handwritten recipe card. You can remove them later, if you want."
+                accessibilityState={{ checked: keep }}
+                onPress={() => setKeep((k) => !k)} className="flex-row items-center gap-3 rounded-[18px] bg-card p-3.5">
+                <View className="flex-1 gap-0.5">
+                  <Text variant="headline">Keep these photos with the recipe</Text>
+                  <Text variant="footnote">Nice for remembering a handwritten recipe card. You can remove them later, if you want.</Text>
+                </View>
+                {/* The row is the switch for VoiceOver; this one is only drawn. */}
+                <Switch accessibilityElementsHidden importantForAccessibility="no-hide-descendants" value={keep} onValueChange={setKeep} trackColor={{ true: colors.success, false: colors.muted }} thumbColor="#ffffff" />
+              </Pressable>
+            </ScrollView>
+            <View className="items-center gap-2 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
+              <Button
+                label={pages.length ? `Read recipe · ${pages.length === 1 ? "1 page" : `${pages.length} pages`}` : "Read recipe"}
+                block
+                disabled={!pages.length || preparing > 0}
+                onPress={() => void read()}
+              />
+              <Text variant="caption" className="font-normal">
+                Up to {MAX_IMPORT_PHOTOS} pages
+              </Text>
             </View>
-            <View className="flex-row gap-2.5">
-              <View className="flex-1">
-                <Button label="Take photo" icon="camera" variant="secondary" size="md" block disabled={room <= 0} onPress={() => void takePhoto()} />
-              </View>
-              <View className="flex-1">
-                <Button label="Choose photos" icon="photo" variant="secondary" size="md" block disabled={room <= 0} onPress={() => void choosePhotos()} />
-              </View>
-            </View>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel="Keep these photos with the recipe"
-              accessibilityHint="Nice for remembering a handwritten recipe card. You can remove them later, if you want."
-              accessibilityState={{ checked: keep }}
-              onPress={() => setKeep((k) => !k)} className="flex-row items-center gap-3 rounded-[18px] bg-card p-3.5">
-              <View className="flex-1 gap-0.5">
-                <Text variant="headline">Keep these photos with the recipe</Text>
-                <Text variant="footnote">Nice for remembering a handwritten recipe card. You can remove them later, if you want.</Text>
-              </View>
-              {/* The row is the switch for VoiceOver; this one is only drawn. */}
-              <Switch accessibilityElementsHidden importantForAccessibility="no-hide-descendants" value={keep} onValueChange={setKeep} trackColor={{ true: colors.success, false: colors.muted }} thumbColor="#ffffff" />
-            </Pressable>
-          </ScrollView>
-          <View className="items-center gap-2 px-4" style={{ paddingBottom: insets.bottom + 12 }}>
-            <Button
-              label={pages.length ? `Read recipe · ${pages.length === 1 ? "1 page" : `${pages.length} pages`}` : "Read recipe"}
-              block
-              disabled={!pages.length || preparing > 0}
-              onPress={() => void read()}
-            />
-            <Text variant="caption" className="font-normal">
-              Up to {MAX_IMPORT_PHOTOS} pages
-            </Text>
-          </View>
-        </>
-      )}
+          </>
+        )}
+      </View>
     </View>
   );
 }

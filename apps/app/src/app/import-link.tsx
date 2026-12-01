@@ -54,65 +54,68 @@ export default function ImportLinkScreen() {
   return (
     <View className="flex-1 bg-grouped" style={{ paddingTop: top }}>
       <ImportHeader title="Paste a link" onCancel={cancel} />
-      {phase.kind === "reading" ? (
-        <Reading />
-      ) : phase.kind === "problem" ? (
-        <Problem
-          title={phase.title}
-          detail={phase.detail}
-          actions={[
-            { label: "Scan a screenshot instead", icon: "camera", onPress: () => router.replace("/import-photos") },
-            { label: "Try another link", icon: "link", onPress: () => (setUrl(""), setPhase({ kind: "edit" })) },
-            { label: "Type or dictate it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
-          ]}
-        />
-      ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, gap: 16, paddingBottom: 24 }}>
-          <TextField
-            label="Recipe link"
-            value={url}
-            onChangeText={(t) => (setUrl(t), phase.error && setPhase({ kind: "edit" }))}
-            placeholder="https://"
-            error={phase.error}
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            textContentType="URL"
-            returnKeyType="go"
-            onSubmitEditing={() => void get()}
+      {/* On iPad the screen keeps a phone-ish width, centred. */}
+      <View className="w-full max-w-[640px] flex-1 self-center">
+        {phase.kind === "reading" ? (
+          <Reading />
+        ) : phase.kind === "problem" ? (
+          <Problem
+            title={phase.title}
+            detail={phase.detail}
+            actions={[
+              { label: "Scan a screenshot instead", icon: "camera", onPress: () => router.replace("/import-photos") },
+              { label: "Try another link", icon: "link", onPress: () => (setUrl(""), setPhase({ kind: "edit" })) },
+              { label: "Type or dictate it myself", icon: "keyboard", onPress: () => router.replace("/new-recipe") },
+            ]}
           />
-          <Button label="Get recipe" block disabled={!url.trim()} onPress={() => void get()} />
-          <View className="gap-2.5 rounded-card bg-card p-4">
-            <Bullet>We take the title, ingredients, steps and servings, and skip the ads and life story.</Bullet>
-            <Bullet>The story says where it came from, with the link.</Bullet>
-            <Bullet>{"The site’s photos stay on the site. Add your own after you make it."}</Bullet>
-          </View>
-          <View className="flex-row gap-2.5 rounded-[18px] border border-accent/70 bg-accent/20 px-3.5 py-3">
-            <View className="pt-0.5">
-              <Icon name="link" size={18} color="accentForeground" />
+        ) : (
+          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 16, gap: 16, paddingBottom: 24 }}>
+            <TextField
+              label="Recipe link"
+              value={url}
+              onChangeText={(t) => (setUrl(t), phase.error && setPhase({ kind: "edit" }))}
+              placeholder="https://"
+              error={phase.error}
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              textContentType="URL"
+              returnKeyType="go"
+              onSubmitEditing={() => void get()}
+            />
+            <Button label="Get recipe" block disabled={!url.trim()} onPress={() => void get()} />
+            <View className="gap-2.5 rounded-card bg-card p-4">
+              <Bullet>We take the title, ingredients, steps and servings, and skip the ads and life story.</Bullet>
+              <Bullet>The story says where it came from, with the link.</Bullet>
+              <Bullet>{"The site’s photos stay on the site. Add your own after you make it."}</Bullet>
             </View>
-            <Text variant="subhead" className="flex-1">
-              <Text variant="subhead" className="font-semibold">
-                New York Times Cooking?{" "}
+            <View className="flex-row gap-2.5 rounded-[18px] border border-accent/70 bg-accent/20 px-3.5 py-3">
+              <View className="pt-0.5">
+                <Icon name="link" size={18} color="accentForeground" />
+              </View>
+              <Text variant="subhead" className="flex-1">
+                <Text variant="subhead" className="font-semibold">
+                  New York Times Cooking?{" "}
+                </Text>
+                Their recipe links only open for subscribers. Use Give to make a gift link, and paste that here.
               </Text>
-              Their recipe links only open for subscribers. Use Give to make a gift link, and paste that here.
+            </View>
+            <Text variant="footnote" className="mx-1.5">
+              Tip: in Safari, tap Share › Copy, then come back here, tap the field and choose Paste.
             </Text>
-          </View>
-          <Text variant="footnote" className="mx-1.5">
-            Tip: in Safari, tap Share › Copy, then come back here, tap the field and choose Paste.
-          </Text>
-        </ScrollView>
-      )}
-    </View>
-  );
-}
+          </ScrollView>
+        )}
+        </View>
+      </View>
+    );
+  }
 
-function Bullet({ children }: { children: string }) {
-  return (
-    <View className="flex-row gap-2.5">
-      <View className="pt-0.5">
-        <Icon name="check" size={16} strokeWidth={2.6} color="success" />
+  function Bullet({ children }: { children: string }) {
+    return (
+      <View className="flex-row gap-2.5">
+        <View className="pt-0.5">
+          <Icon name="check" size={16} strokeWidth={2.6} color="success" />
       </View>
       <Text variant="subhead" className="flex-1">
         {children}
