@@ -4,8 +4,7 @@ import { SqlClient } from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import { inviteUnavailableMessage, join, login } from "../auth/flows";
 import { getOpenInvite } from "../auth/invites";
-import type { SessionUser } from "../auth/current-user";
-import { requestPasswordReset } from "../auth/password-reset";
+import { isResetTokenOpen, requestPasswordReset, resetPassword } from "../auth/password-reset";
 import { limitLoginAttempts, limitResetRequests } from "../auth/rate-limit";
 import { sendEmail } from "../email";
 import { deleteAccount } from "../account";
@@ -19,9 +18,11 @@ import { readRecipeViewerData } from "../recipes/viewer-data";
 import { createRecipe, deleteRecipe, readRecipeForEdit, updateRecipe } from "../recipes/write";
 import { applyVoicePhrase } from "../recipes/voice";
 import { askWorkersAi } from "../ai";
+import { adminRoutes } from "./admin-routes";
+import { type ApiRoute, bearerToken, json, optionalUser, readJson, requireUser, siteUrlFor } from "./http";
 import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
 
-// JSON API for the iOS app, served at /api/v1/*. It reuses the same Effect
+// JSON API for the app, served at /api/v1/*. It reuses the same Effect
 // modules as the website.
 //
 // Auth is a bearer token only: `Authorization: Bearer <token>`. The token is a
@@ -29,43 +30,6 @@ import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia
 // by POST /api/v1/auth/token. The API never reads the session cookie, so a
 // browser on another site can't ride a signed-in user's cookie into it, and it
 // sends no CORS headers.
-
-type Handler = Effect.Effect<Response, AppError | SqlError, SqlClient | D1Client>;
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
-  });
-
-const bearerToken = (request: Request): string | null => {
-  const match = /^Bearer ([A-Za-z0-9_-]{20,128})$/.exec(request.headers.get("Authorization") ?? "");
-  return match?.[1] ?? null;
-};
-
-const optionalUser = (request: Request): Effect.Effect<SessionUser | null, SqlError, SqlClient> =>
-  Effect.gen(function* () {
-    const token = bearerToken(request);
-    if (!token) return null;
-    const session = yield* validateSession(token);
-    return session?.user ?? null;
-  });
-
-const requireUser = (request: Request) =>
-  Effect.flatMap(optionalUser(request), (user) => (user ? Effect.succeed(user) : Effect.fail(new Unauthenticated())));
-
-// Request bodies are JSON objects. Anything else decodes as {} and fails the
-// handler's own Schema with a field error.
-const readJson = (request: Request): Effect.Effect<Record<string, unknown>> =>
-  Effect.promise(async () => {
-    if (!(request.headers.get("Content-Type") ?? "").includes("application/json")) return {};
-    try {
-      const body: unknown = await request.json();
-      return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
-    } catch {
-      return {};
-    }
-  });
 
 export interface LibraryRecipe {
   readonly id: string;
@@ -94,11 +58,7 @@ export const listLibrary = Effect.gen(function* () {
 const SortParam = Schema.optional(Schema.Literals(["asc", "desc"]));
 const query = (url: URL) => Object.fromEntries(url.searchParams);
 
-const routes: ReadonlyArray<{
-  readonly method: string;
-  readonly pattern: RegExp;
-  readonly run: (request: Request, url: URL, params: readonly string[]) => Handler;
-}> = [
+const routes: ReadonlyArray<ApiRoute> = [
   {
     method: "POST",
     pattern: /^auth\/token$/,
@@ -130,9 +90,28 @@ const routes: ReadonlyArray<{
       Effect.gen(function* () {
         const body = yield* readJson(request);
         yield* limitResetRequests(request, String(body.email ?? ""));
-        const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
-        yield* requestPasswordReset(body, { siteUrl: local ? url.origin : "https://homerfamilycookbook.com", send: sendEmail });
+        yield* requestPasswordReset(body, { siteUrl: siteUrlFor(url), send: sendEmail });
         return json({ ok: true }, 202);
+      }),
+  },
+  {
+    // The reset page: can this link still be used?
+    method: "GET",
+    pattern: /^auth\/password-reset\/([A-Za-z0-9_-]+)$/,
+    run: (_request, _url, [token]) => Effect.map(isResetTokenOpen(token ?? ""), (open) => json({ open })),
+  },
+  {
+    // Choose a new password from a reset link. Signs out everywhere else and
+    // returns a fresh token for this device, like POST auth/token.
+    method: "POST",
+    pattern: /^auth\/password-reset\/([A-Za-z0-9_-]+)$/,
+    run: (request, _url, [token]) =>
+      Effect.gen(function* () {
+        const body = yield* readJson(request);
+        const userId = yield* resetPassword({ token, password: body.password });
+        const session = yield* createSession(userId);
+        const valid = yield* validateSession(session.token);
+        return json({ token: session.token, expiresAt: session.expiresAt.toISOString(), user: valid?.user }, 201);
       }),
   },
   {
@@ -347,11 +326,13 @@ const errorResponse = (error: AppError | SqlError): Response => {
   }
 };
 
+const allRoutes: ReadonlyArray<ApiRoute> = [...routes, ...adminRoutes];
+
 /** Handles a request whose path starts with /api/v1/. Never fails: errors become JSON responses. */
 export const handleApiRequest = (request: Request): Effect.Effect<Response, never, SqlClient | D1Client> => {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/v1\/?/, "").replace(/\/$/, "");
-  const matches = routes.filter((route) => route.pattern.test(path));
+  const matches = allRoutes.filter((route) => route.pattern.test(path));
   if (matches.length === 0) return Effect.succeed(json({ error: "NotFound", entity: "Route" }, 404));
   const route = matches.find((r) => r.method === request.method);
   if (!route) {

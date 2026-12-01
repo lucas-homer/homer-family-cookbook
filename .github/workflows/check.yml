@@ -1,11 +1,12 @@
-# Typecheck, test and build the site. Runs on every pull request, and the
-# deploy workflow calls it before touching production.
+# Typecheck, test and build the site (including the app's web build). Runs on
+# pull requests, and the deploy workflow calls it before touching production.
 name: Check
 
 on:
   pull_request:
     paths-ignore:
-      - "apps/**"
+      - "apps/app/e2e/**"
+      - "apps/app/src/stories/**"
       - "legacy/**"
       - "**/*.md"
   workflow_call:

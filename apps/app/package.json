@@ -64,6 +64,7 @@
     "e2e": "e2e/sim.sh test all",
     "build:ios:local": "eas build --platform ios --profile production --local",
     "web": "expo start --web",
+    "export:web": "HFC_WEB_BASE_URL=/preview expo export --platform web --output-dir ../../public/preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",
     "typecheck": "tsc --noEmit",

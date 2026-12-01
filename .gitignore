@@ -5,3 +5,4 @@ dist
 .env*
 .tanstack
 .import
+public/preview

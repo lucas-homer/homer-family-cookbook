@@ -1,6 +1,6 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as React from "react";
-import { useWindowDimensions, View } from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
 import { Text } from "@/components/ui";
 import { RecipeDetail } from "./recipe-detail";
 
@@ -18,8 +18,20 @@ export function useIsSplit() {
  */
 export function useRecipeOpener() {
   const split = useIsSplit();
-  const [selected, setSelected] = React.useState<string | null>(null);
-  const open = React.useCallback((id: string) => (split ? setSelected(id) : router.push(`/recipe/${id}`)), [split]);
+  const [local, setLocal] = React.useState<string | null>(null);
+  // On the web the open recipe is in the address (?recipe=…), so the link can
+  // be shared or reloaded and the browser's Back button closes it.
+  const params = useLocalSearchParams<{ recipe?: string }>();
+  const web = Platform.OS === "web";
+  const selected = web ? (typeof params.recipe === "string" ? params.recipe : null) : local;
+  const open = React.useCallback(
+    (id: string) => {
+      if (!split) return router.push(`/recipe/${id}`);
+      if (web) router.setParams({ recipe: id });
+      else setLocal(id);
+    },
+    [split, web],
+  );
   return { split, selected: split ? selected : null, open };
 }
 

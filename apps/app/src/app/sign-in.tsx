@@ -160,6 +160,18 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
               }}
             />
           </Group>
+          {user.role === "ADMIN" ? (
+            <Group>
+              <ListRow
+                label="Admin"
+                icon="gear"
+                onPress={() => {
+                  onClose();
+                  router.push("/admin");
+                }}
+              />
+            </Group>
+          ) : null}
           <Group>
             <ListRow label="Privacy policy" onPress={() => Linking.openURL(`${API_URL}/privacy`)} />
             {deleting ? null : <ListRow label="Delete account" destructive chevron={false} onPress={() => setDeleting(true)} />}

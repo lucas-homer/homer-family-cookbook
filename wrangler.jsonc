@@ -6,6 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
   "observability": { "enabled": true },
+  // Static files (built by Vite, plus the app's web build in public/preview).
+  // The binding lets the Worker serve the web app's index.html for its routes
+  // (src/routes/preview.$.ts).
+  "assets": { "binding": "ASSETS" },
   // Serves the site at the apex domain. Cloudflare manages the DNS record and
   // certificate. It was first attached with the owner's wrangler login; the
   // scoped agent token can redeploy with it in place.

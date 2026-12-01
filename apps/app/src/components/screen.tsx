@@ -1,9 +1,10 @@
 import * as React from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SafeAreaView } from "react-native-screens/experimental";
 import { Button, Text } from "@/components/ui";
 import { ApiError } from "@/lib/api";
+import { useHasSidebar } from "@/lib/layout";
 import { useTheme } from "@/theme/use-theme";
 
 /**
@@ -21,9 +22,10 @@ export function TabScreen({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Top padding for a screen with no native header. On web the tab bar sits at the top, so leave room for it. */
+/** Top padding for a screen with no native header. Wide web windows get a little more air. */
 export function useTopInset(extra = 12) {
-  return useSafeAreaInsets().top + extra + (Platform.OS === "web" ? 56 : 0);
+  const wide = useHasSidebar();
+  return useSafeAreaInsets().top + extra + (wide ? 16 : 0);
 }
 
 export function Loading() {

@@ -49,6 +49,40 @@ EXPO_PUBLIC_API_URL=http://localhost:5173 pnpm expo start
 Without `EXPO_PUBLIC_API_URL` the app uses `extra.apiUrl` in `app.json`
 (https://homerfamilycookbook.com).
 
+## Web
+
+The same app is the website. On the web the four tabs become a sidebar in
+wide windows and a floating glass tab bar on phones (`src/components/web-shell.web.tsx`),
+wide panes show a recipe's ingredients beside its steps, and `Alert.alert`
+draws an in-page dialog (`src/components/web-dialogs.web.tsx`). Files ending
+in `.web.tsx` replace their plain twin on the web only.
+
+The Worker serves the web build at `/preview` while it's being tried out
+(`src/server/web-app.ts` in the site). It calls the API on its own origin.
+
+Try it in a browser on the Mac, with hot reload, against the local site:
+
+```bash
+cd ~/dev/homer-family-cookbook
+git fetch origin
+git checkout <branch>
+git pull
+pnpm install
+pnpm db:migrate:local
+pnpm dev --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Then, in a second Terminal tab:
+
+```bash
+cd ~/dev/homer-family-cookbook/apps/app
+EXPO_PUBLIC_API_URL=http://127.0.0.1:5173 pnpm web --port 8091
+```
+
+Open http://localhost:8091. To try the built version the Worker serves, run
+`pnpm build:web` at the repo root, restart `pnpm dev`, and open
+http://127.0.0.1:5173/preview/.
+
 ## Development build on your iPhone
 
 Local builds on the Mac, no EAS credits. These are the only steps; use them

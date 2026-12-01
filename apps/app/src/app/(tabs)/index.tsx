@@ -8,11 +8,14 @@ import { useTimerRoom } from "@/components/timers-list";
 import { Avatar, Chip, EdgeScroll, IconButton, RecipeCard, RecipeRow, Text, Toolbar } from "@/components/ui";
 import { api, authorName, coverOf, type LibraryRecipe } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useHasSidebar } from "@/lib/layout";
 
 // Library: every recipe A to Z, filtered by Course.
 export default function Library() {
   const { split, selected, open } = useRecipeOpener();
   const top = useTopInset();
+  // Wide web windows have Account, Tags and New recipe in the sidebar.
+  const sidebar = useHasSidebar();
   const timerRoom = useTimerRoom();
   const { user, token } = useAuth();
   const q = useQuery({ queryKey: ["library"], queryFn: api.library });
@@ -28,7 +31,7 @@ export default function Library() {
 
   const header = (
     <View style={{ paddingTop: top }}>
-      <Toolbar
+      {sidebar ? null : <Toolbar
         left={
           <Pressable accessibilityRole="button" accessibilityLabel={user ? "Account" : "Sign in"} onPress={() => router.push("/sign-in")}>
             {user ? <Avatar name={authorName(user)} /> : <Text className="font-semibold text-primary">Sign in</Text>}
@@ -40,7 +43,7 @@ export default function Library() {
             {user ? <IconButton icon="plus" label="New recipe" onPress={() => router.push("/new-recipe")} /> : null}
           </>
         }
-      />
+      />}
       <Text variant="largeTitle" className="mb-3.5 mt-3">
         Library
       </Text>

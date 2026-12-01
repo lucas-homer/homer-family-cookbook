@@ -39,6 +39,11 @@
       ]
     },
     "web": {
+      "name": "Homer Family Cookbook",
+      "shortName": "Cookbook",
+      "description": "The Homer family's recipes.",
+      "themeColor": "#fbf6ee",
+      "backgroundColor": "#fbf6ee",
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
       "output": "single"
