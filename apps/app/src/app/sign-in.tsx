@@ -62,7 +62,7 @@ export default function SignIn() {
           ) : null}
           <Text variant="callout" className="text-muted-foreground">
             {required
-              ? "The app is for family members. Sign in with the email and password you use on homerfamilycookbook.com, or join with the invite link a family admin sent you."
+              ? "The app is for family and friends. Sign in with the email and password you use on homerfamilycookbook.com, or join with the invite link a family admin sent you."
               : "Use the email and password you use on homerfamilycookbook.com."}
           </Text>
           <TextField
