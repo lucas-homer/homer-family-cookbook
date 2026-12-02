@@ -1,7 +1,12 @@
 # Signs in as the E2E test user (credentials come from e2e/sim.sh test).
 appId: ${APP_ID}
 ---
-- tapOn: "Sign in"
+# The app opens on Sign in when signed out; elsewhere, open it first.
+- runFlow:
+    when:
+      notVisible: "Welcome to the Homer Family Cookbook"
+    commands:
+      - tapOn: "Sign in"
 - tapOn:
     id: "Email"
 - inputText: ${E2E_EMAIL}

@@ -27,6 +27,7 @@ appId: ${APP_ID}
     commands:
       - swipe:
           direction: DOWN
+# Signed out, the app opens on Sign in (the website stays open to read).
 - extendedWaitUntil:
-    visible: "Library"
+    visible: "Welcome to the Homer Family Cookbook"
     timeout: 60000

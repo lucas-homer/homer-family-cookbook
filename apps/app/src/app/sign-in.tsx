@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import * as React from "react";
 import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 import { Button, Group, ListRow, SheetSurface, Text, TextField } from "@/components/ui";
@@ -31,6 +31,9 @@ export default function SignIn() {
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  // The iPhone and iPad app needs an account (the website stays open to read),
+  // so signed out there's nothing behind this sheet to go back to.
+  const required = Platform.OS !== "web";
 
   if (user) return <AccountSheet onClose={close} />;
 
@@ -50,11 +53,17 @@ export default function SignIn() {
   };
 
   return (
-    <SheetSurface title="Sign in" cancel={{ label: "Cancel", onPress: close }} fill>
+    <SheetSurface title="Sign in" cancel={required ? undefined : { label: "Cancel", onPress: close }} fill>
+      {required ? <Stack.Screen options={{ gestureEnabled: false }} /> : null}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
         <ScrollView contentContainerClassName="gap-3 px-4 pt-2" keyboardShouldPersistTaps="handled">
+          {required ? (
+            <Text variant="title2">Welcome to the Homer Family Cookbook</Text>
+          ) : null}
           <Text variant="callout" className="text-muted-foreground">
-            Use the email and password you use on homerfamilycookbook.com.
+            {required
+              ? "The app is for family members. Sign in with the email and password you use on homerfamilycookbook.com, or join with the invite link a family admin sent you."
+              : "Use the email and password you use on homerfamilycookbook.com."}
           </Text>
           <TextField
             label="Email"
