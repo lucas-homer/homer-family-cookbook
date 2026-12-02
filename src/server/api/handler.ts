@@ -400,7 +400,9 @@ const routes: ReadonlyArray<ApiRoute> = [
     run: (request, url) =>
       Effect.gen(function* () {
         const user = yield* requireUser(request);
-        return json({ recipes: yield* listRecentlyViewed(user, { sort: url.searchParams.get("sort") ?? undefined }) });
+        const hidden = yield* hiddenRecipeIds(user);
+        const recipes = yield* listRecentlyViewed(user, { sort: url.searchParams.get("sort") ?? undefined });
+        return json({ recipes: recipes.filter((r) => !hidden.has(r.id)) });
       }),
   },
 ];

@@ -290,9 +290,11 @@ describe("API report and hide", () => {
     expect((await call("me/hidden", { token })).body!.people).toEqual([{ id: "api-other", firstName: "Ben", lastName: null }]);
     const viewer = (await call("recipes/api-2", { token })).body!.viewer;
     expect(viewer).toMatchObject({ canReport: true, authorId: "api-other", isAuthorHidden: true });
+    expect(ids((await call("recently-viewed", { token })).body!.recipes)).not.toContain("api-2");
 
     expect((await call("me/hidden/api-other", { method: "DELETE", token })).status).toBe(200);
     expect(ids((await call("recipes", { token })).body!.recipes)).toContain("api-2");
+    expect(ids((await call("recently-viewed", { token })).body!.recipes)).toContain("api-2");
   });
 
   it("reports a recipe, and needs a sign-in", async () => {

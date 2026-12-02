@@ -63,7 +63,7 @@ export default function ReportRecipe() {
               Thanks for telling us
             </Text>
             <Text variant="callout" className="text-center text-muted-foreground">
-              {`The family admins got your report and will take a look, usually within a day.${authorId ? ` You can also hide ${first}'s recipes so you don't see them.` : ""}`}
+              {`The family admins got your report and will take a look, usually within a day.${authorId && !q.data?.viewer.isAuthorHidden ? ` You can also hide ${first}'s recipes so you don't see them.` : ""}`}
             </Text>
             <Button label="Done" block className="mt-3" onPress={close} />
             {authorId && !q.data?.viewer.isAuthorHidden ? (

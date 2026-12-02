@@ -11,6 +11,16 @@ name: Report and hide
       visible: "Done"
     commands:
       - tapOn: "Done"
+# A run that stopped halfway can leave someone hidden: show everyone first.
+- tapOn: "Account"
+- tapOn: "Hidden people"
+- repeat:
+    while:
+      visible: "Show"
+    commands:
+      - tapOn: "Show"
+- assertVisible: "No one is hidden"
+- tapOn: "Done"
 - tapOn: "Apple Crisp"
 - assertVisible: "Ingredients"
 - tapOn: "More"
@@ -24,20 +34,19 @@ name: Report and hide
 - takeScreenshot: report-sent
 - tapOn: "Hide .*'s recipes"
 - tapOn: "Hide"
-# Back on the recipe; its menu now offers Show.
-- tapOn: "More"
-- assertVisible: "Show .*'s recipes"
-- tapOn: "Cancel"
+# Back on the recipe. iPhone goes back to the Library, where Apple Crisp is
+# gone (also from Recently viewed). The iPad keeps it open in the side pane.
 - runFlow:
     when:
       visible: "Back"
     commands:
       - tapOn: "Back"
-- assertNotVisible: "Apple Crisp"
+      - assertNotVisible: "Apple Crisp"
 - tapOn: "Account"
 - tapOn: "Hidden people"
+- assertVisible: "Show"
 - takeScreenshot: hidden-people
-- tapOn: "Show .*"
+- tapOn: "Show"
 - assertVisible: "No one is hidden"
 - tapOn: "Done"
 - assertVisible: "Apple Crisp"

@@ -7,7 +7,7 @@ import { useAuth } from "./auth";
 // Library, search and tags. Only you see the difference, and they aren't told.
 
 /** Every list that leaves out hidden people, plus open recipes (their menus say Hide or Show). */
-const AFFECTED = ["library", "tag", "search", "recipe", "hidden", "favorites"];
+const AFFECTED = ["library", "tag", "search", "recipe", "hidden", "favorites", "recent"];
 
 export function useHidePerson() {
   const { token } = useAuth();
