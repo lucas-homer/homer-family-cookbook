@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import * as React from "react";
-import { KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Loading } from "@/components/screen";
 import { Button, SheetSurface, Text, TextField } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -36,8 +36,8 @@ export default function ResetPassword() {
 
   return (
     <SheetSurface title="New password" cancel={{ label: "Cancel", onPress: close }} fill>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3 px-4 pt-2" keyboardShouldPersistTaps="handled">
+      <View className="flex-1">
+        <ScrollView contentContainerClassName="gap-3 px-4 pt-2 pb-8" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
           {check.isPending ? (
             <Loading />
           ) : !check.data?.open ? (
@@ -73,7 +73,7 @@ export default function ResetPassword() {
             </>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SheetSurface>
   );
 }

@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import * as React from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRecipe } from "@/components/recipe-detail";
 import { Button, Group, Icon, SheetSurface, Text, TextField } from "@/components/ui";
@@ -52,8 +52,8 @@ export default function ReportRecipe() {
 
   return (
     <SheetSurface title={sent ? "Report sent" : "Report recipe"} cancel={sent ? undefined : { label: "Cancel", onPress: close }} fill>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }} keyboardShouldPersistTaps="handled">
+      <View className="flex-1">
+      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
         {sent ? (
           <View className="items-center gap-3 px-6 pt-6">
             <View className="h-16 w-16 items-center justify-center rounded-full bg-success">
@@ -99,7 +99,7 @@ export default function ReportRecipe() {
           </View>
         )}
       </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SheetSurface>
   );
 }

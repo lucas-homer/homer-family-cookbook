@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import * as React from "react";
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 import { Loading } from "@/components/screen";
 import { Button, SheetSurface, Text, TextField } from "@/components/ui";
 import { api, API_URL, ApiError } from "@/lib/api";
@@ -43,8 +43,8 @@ export default function Join() {
 
   return (
     <SheetSurface title="Join the cookbook" cancel={{ label: "Cancel", onPress: close }} fill>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3 px-4 pt-2" keyboardShouldPersistTaps="handled">
+      <View className="flex-1">
+        <ScrollView contentContainerClassName="gap-3 px-4 pt-2 pb-8" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
           {invite.isPending ? (
             <Loading />
           ) : unavailable || invite.isError ? (
@@ -101,7 +101,7 @@ export default function Join() {
             </>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SheetSurface>
   );
 }
