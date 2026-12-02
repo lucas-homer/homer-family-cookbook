@@ -1,0 +1,43 @@
+# Signed out, an invite link opens Join in place of Sign in (one sheet, not a
+# second sheet stacked on top that slides under the status bar), and Cancel
+# goes back to Sign in. Same for a password reset link.
+# The tokens don't exist, so Join and Reset show their "not valid" state; the
+# sheet and its Cancel are the same either way.
+appId: ${APP_ID}
+---
+- runFlow: ../subflows/launch.yaml
+- takeScreenshot: join-link-1-sign-in
+
+- openLink: familycookbook://join/e2e-not-a-real-invite
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join the cookbook"
+    timeout: 15000
+- assertNotVisible: "Welcome to the Homer Family Cookbook"
+- takeScreenshot: join-link-2-join
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Welcome to the Homer Family Cookbook"
+    timeout: 15000
+- assertNotVisible: "Join the cookbook"
+- takeScreenshot: join-link-3-back-to-sign-in
+
+- openLink: familycookbook://reset-password/e2e-not-a-real-reset
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 15000
+- assertNotVisible: "Welcome to the Homer Family Cookbook"
+- takeScreenshot: join-link-4-reset
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Welcome to the Homer Family Cookbook"
+    timeout: 15000
