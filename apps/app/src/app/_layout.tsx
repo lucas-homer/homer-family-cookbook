@@ -39,6 +39,11 @@ const persistOptions = {
   },
 };
 
+// A link that cold-starts the app (an invite, a reset, a recipe) still opens
+// over the tabs: without an anchor the first screen is the linked one, and a
+// modal first in its stack draws as a full-screen card with nothing to go back to.
+export const unstable_settings = { anchor: "(tabs)" };
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     InstrumentSans_400Regular,

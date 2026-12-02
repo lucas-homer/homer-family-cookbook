@@ -41,3 +41,21 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Welcome to the Homer Family Cookbook"
     timeout: 15000
+
+# Cold start: the invite link launches the app from closed. Join must still
+# be a sheet over the tabs (not a full-screen card), and Cancel goes to Sign in.
+- stopApp
+- openLink: familycookbook://join/e2e-not-a-real-invite
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join the cookbook"
+    timeout: 60000
+- takeScreenshot: join-link-5-cold-start
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Welcome to the Homer Family Cookbook"
+    timeout: 15000

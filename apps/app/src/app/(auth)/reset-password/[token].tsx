@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { Loading } from "@/components/screen";
 import { Button, SheetSurface, Text, TextField } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -11,12 +11,20 @@ import { useAuth } from "@/lib/auth";
 // everywhere else and signs you in here.
 export default function ResetPassword() {
   const { token } = useLocalSearchParams<{ token: string }>();
-  const { adopt } = useAuth();
+  const { adopt, user } = useAuth();
+  const navigation = useNavigation();
   const check = useQuery({ queryKey: ["reset", token], queryFn: () => api.resetLinkOpen(token), retry: false, gcTime: 0 });
   const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  // Opened from Sign in: back to it, in the same sheet. Opened by a link while
+  // signed out in the app: Sign in takes its place. Otherwise close the sheet.
+  const close = () => {
+    if (navigation.getState()?.index) return router.back();
+    if (!user && Platform.OS !== "web") return router.replace("/sign-in");
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
 
   const submit = async () => {
     setBusy(true);
