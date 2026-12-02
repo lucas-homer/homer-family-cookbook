@@ -27,7 +27,7 @@ export function FloatingTimers() {
   const params = useGlobalSearchParams<{ id?: string }>();
   const first = segments[0];
   // The Cooking tab already lists every timer.
-  if (!timers.length || first === "cook" || first === "sign-in" || first === "join" || (segments as string[])[1] === "cooking") return null;
+  if (!timers.length || first === "cook" || first === "(auth)" || (segments as string[])[1] === "cooking") return null;
 
   const onTabs = first === "(tabs)";
   // Phones float above the tab bar (the system one, or the web's own).

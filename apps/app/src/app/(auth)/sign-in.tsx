@@ -1,6 +1,6 @@
-import { router, Stack } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import * as React from "react";
-import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, View } from "react-native";
 import { Button, Group, ListRow, SheetSurface, Text, TextField } from "@/components/ui";
 import { api, API_URL, ApiError, authorName, inviteTokenFrom } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -34,6 +34,12 @@ export default function SignIn() {
   // The iPhone and iPad app needs an account (the website stays open to read),
   // so signed out there's nothing behind this sheet to go back to.
   const required = Platform.OS !== "web";
+  // No swiping the sheet away while signed out. The sheet belongs to the
+  // (auth) group, so the option goes on the group's screen in the root stack.
+  const navigation = useNavigation();
+  React.useEffect(() => {
+    navigation.getParent()?.setOptions({ gestureEnabled: !(required && !user) });
+  }, [navigation, required, user]);
 
   if (user) return <AccountSheet onClose={close} />;
 
@@ -54,9 +60,8 @@ export default function SignIn() {
 
   return (
     <SheetSurface title="Sign in" cancel={required ? undefined : { label: "Cancel", onPress: close }} fill>
-      {required ? <Stack.Screen options={{ gestureEnabled: false }} /> : null}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3 px-4 pt-2" keyboardShouldPersistTaps="handled">
+      <View className="flex-1">
+        <ScrollView contentContainerClassName="gap-3 px-4 pt-2 pb-8" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
           {required ? (
             <Text variant="title2">Welcome to the Homer Family Cookbook</Text>
           ) : null}
@@ -108,11 +113,13 @@ export default function SignIn() {
             autoCapitalize="none"
             autoCorrect={false}
             placeholder="Paste the link from your invite"
+            returnKeyType="go"
+            onSubmitEditing={() => inviteToken && router.replace(`/join/${inviteToken}`)}
             error={invite && !inviteToken ? "That doesn't look like an invite link." : undefined}
           />
           <Button label="Use invite" variant="secondary" block disabled={!inviteToken} onPress={() => inviteToken && router.replace(`/join/${inviteToken}`)} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SheetSurface>
   );
 }
@@ -152,8 +159,8 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <SheetSurface title="Account" confirm={{ label: "Done", onPress: onClose }} fill>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-2 px-4 pt-2" keyboardShouldPersistTaps="handled">
+      <View className="flex-1">
+        <ScrollView contentContainerClassName="gap-2 px-4 pt-2 pb-8" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
           <Text variant="title2">{authorName(user)}</Text>
           <Text variant="subhead" className="text-muted-foreground">
             {user.email}
@@ -218,7 +225,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
             </View>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SheetSurface>
   );
 }

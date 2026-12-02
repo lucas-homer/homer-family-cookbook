@@ -1,0 +1,63 @@
+# Signed out, an invite link opens Join inside the Sign in sheet (one sheet, not
+# a second sheet stacked on top that slides under the status bar), and Cancel
+# goes back to Sign in. Same for a password reset link.
+# The tokens don't exist, so Join and Reset show their "not valid" state; the
+# sheet and its Cancel are the same either way.
+appId: ${APP_ID}
+---
+- runFlow: ../subflows/launch.yaml
+- takeScreenshot: join-link-1-sign-in
+
+- openLink: familycookbook://join/e2e-not-a-real-invite
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join the cookbook"
+    timeout: 15000
+- assertNotVisible: "Welcome to the Homer Family Cookbook"
+- takeScreenshot: join-link-2-join
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Welcome to the Homer Family Cookbook"
+    timeout: 15000
+- assertNotVisible: "Join the cookbook"
+- takeScreenshot: join-link-3-back-to-sign-in
+
+- openLink: familycookbook://reset-password/e2e-not-a-real-reset
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 15000
+- assertNotVisible: "Welcome to the Homer Family Cookbook"
+- takeScreenshot: join-link-4-reset
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Welcome to the Homer Family Cookbook"
+    timeout: 15000
+
+# Cold start: the invite link launches the app from closed. Join must still
+# be a sheet over the tabs (not a full-screen card), and Cancel goes to Sign in.
+# (The https link: on a dev build the Expo launcher catches a familycookbook://
+# link when the app is closed.)
+- stopApp
+- openLink: https://homerfamilycookbook.com/join/e2e-not-a-real-invite
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join the cookbook"
+    timeout: 60000
+- takeScreenshot: join-link-5-cold-start
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Welcome to the Homer Family Cookbook"
+    timeout: 15000

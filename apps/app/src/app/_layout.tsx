@@ -39,6 +39,11 @@ const persistOptions = {
   },
 };
 
+// A link that cold-starts the app (an invite, a reset, a recipe) still opens
+// over the tabs: without an anchor the first screen is the linked one, and a
+// modal first in its stack draws as a full-screen card with nothing to go back to.
+export const unstable_settings = { anchor: "(tabs)" };
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     InstrumentSans_400Regular,
@@ -79,9 +84,8 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="recipe/[id]" />
-            <Stack.Screen name="sign-in" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
-            <Stack.Screen name="join/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
-            <Stack.Screen name="reset-password/[token]" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
+            {/* Sign in, Join and New password: one sheet (see (auth)/_layout.tsx). */}
+            <Stack.Screen name="(auth)" dangerouslySingular options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
             {/* Add a recipe: a sheet as tall as its rows (centred on iPad). Each row replaces it with the next screen. */}
             <Stack.Screen
