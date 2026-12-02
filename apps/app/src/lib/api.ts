@@ -75,7 +75,40 @@ export interface RecipeNote {
 }
 export interface RecipeResponse {
   recipe: Recipe;
-  viewer: { isFavorite: boolean; canEditRecipe: boolean; notes: RecipeNote[] };
+  viewer: {
+    isFavorite: boolean;
+    canEditRecipe: boolean;
+    notes: RecipeNote[];
+    /** Signed in and didn't add it: may report it or hide its author. Absent from older servers. */
+    canReport?: boolean;
+    authorId?: string | null;
+    isAuthorHidden?: boolean;
+  };
+}
+export type ReportReason = "offensive" | "spam" | "private-info" | "other";
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: "offensive", label: "Not family-friendly" },
+  { value: "spam", label: "Spam or not a recipe" },
+  { value: "private-info", label: "Someone else's private information" },
+  { value: "other", label: "Something else" },
+];
+export interface HiddenPerson {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+}
+export interface AdminReport {
+  id: string;
+  recipeId: string | null;
+  recipeTitle: string;
+  authorId: string | null;
+  authorName: string | null;
+  reporterName: string | null;
+  reason: ReportReason;
+  details: string | null;
+  status: "open" | "dismissed" | "recipe-deleted" | "member-removed";
+  createdAt: string;
+  resolvedAt: string | null;
 }
 /** What POST /recipes and PUT /recipes/:id take (RecipeInput in src/server/recipes/write.ts). */
 export interface RecipeInput {
@@ -210,6 +243,11 @@ export const adminApi = {
     request<{ signedOut: number }>(`admin/people/${encodeURIComponent(userId)}/sessions`, { method: "DELETE", token }),
   sendPasswordReset: (token: string, userId: string) =>
     request<{ ok: true }>(`admin/people/${encodeURIComponent(userId)}/password-reset`, { method: "POST", token }),
+  removeMember: (token: string, userId: string) =>
+    request<{ userId: string }>(`admin/people/${encodeURIComponent(userId)}`, { method: "DELETE", token }),
+  reports: (token: string) => request<{ reports: AdminReport[] }>("admin/reports", { token }),
+  resolveReport: (token: string, id: string, action: "dismiss" | "delete-recipe" | "remove-member") =>
+    request<{ id: string; status: AdminReport["status"] }>(`admin/reports/${encodeURIComponent(id)}/resolve`, { method: "POST", token, body: { action } }),
   recipesWithoutPhotos: (token: string) => request<{ recipes: (RecipeSummary & { createdAt: string })[] }>("admin/recipes/without-photos", { token }),
   invites: (token: string) => request<{ invites: AdminInvite[] }>("admin/invites", { token }),
   createInvite: (token: string, body: { email: string; role: Role; expiresInDays: number; maxUses?: number }) =>
@@ -239,18 +277,24 @@ export const api = {
   me: (token: string) => request<{ user: User }>("me", { token }),
   /** Deletes the signed-in account (needs the password again). */
   deleteAccount: (token: string, password: string) => request<void>("me", { method: "DELETE", token, body: { password } }),
-  library: () => request<{ recipes: LibraryRecipe[] }>("recipes"),
+  /** Signed in, recipes by people you hid are left out of the Library, search and tags. */
+  library: (token?: string | null) => request<{ recipes: LibraryRecipe[] }>("recipes", { token }),
+  reportRecipe: (token: string, recipeId: string, body: { reason: ReportReason; details: string }) =>
+    request<{ id: string }>(`recipes/${encodeURIComponent(recipeId)}/report`, { method: "POST", token, body }),
+  hiddenPeople: (token: string) => request<{ people: HiddenPerson[] }>("me/hidden", { token }),
+  hidePerson: (token: string, authorId: string) => request<unknown>(`me/hidden/${encodeURIComponent(authorId)}`, { method: "PUT", token }),
+  showPerson: (token: string, authorId: string) => request<unknown>(`me/hidden/${encodeURIComponent(authorId)}`, { method: "DELETE", token }),
   recipe: (id: string, token: string | null) => request<RecipeResponse>(`recipes/${encodeURIComponent(id)}`, { token }),
   tags: () => request<{ tags: (ApiTag & { recipeCount: number })[] }>("tags"),
-  tag: (id: string, opts: { sort?: "asc" | "desc"; with?: string[] } = {}) => {
+  tag: (id: string, opts: { sort?: "asc" | "desc"; with?: string[]; token?: string | null } = {}) => {
     const q = new URLSearchParams();
     if (opts.sort) q.set("sort", opts.sort);
     if (opts.with?.length) q.set("with", opts.with.join(","));
     const qs = q.toString();
-    return request<TagPage>(`tags/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
+    return request<TagPage>(`tags/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`, { token: opts.token });
   },
-  search: (q: string, signal?: AbortSignal) =>
-    request<{ results: (RecipeSummary & { snippet: string })[] }>(`search?q=${encodeURIComponent(q)}`, { signal }),
+  search: (q: string, signal?: AbortSignal, token?: string | null) =>
+    request<{ results: (RecipeSummary & { snippet: string })[] }>(`search?q=${encodeURIComponent(q)}`, { signal, token }),
   favorites: (token: string, tag?: string | null) =>
     request<{ categoryName: string | null; courses: { id: string; name: string }[]; recipes: RecipeSummary[] }>(
       `favorites${tag ? `?tag=${encodeURIComponent(tag)}` : ""}`,

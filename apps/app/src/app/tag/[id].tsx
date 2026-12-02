@@ -6,6 +6,7 @@ import { SplitView, useRecipeOpener } from "@/components/split";
 import { Empty, LoadError, Loading, useTopInset } from "@/components/screen";
 import { IconButton, NarrowRow, RecipeRow, SegmentedTabs, TagCloud, Text, Toolbar } from "@/components/ui";
 import { api, authorName, coverOf, toTag, type RecipeSummary } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { groupTags, MAX_COMBINED_TAGS, type Tag } from "@/lib/tags";
 
 const SORTS = ["A to Z", "Z to A"] as const;
@@ -16,12 +17,13 @@ export default function TagScreen() {
   const { split, selected, open } = useRecipeOpener();
   const { id, with: withParam } = useLocalSearchParams<{ id: string; with?: string }>();
   const top = useTopInset();
+  const { token, user } = useAuth();
   const withIds = React.useMemo(() => (withParam ?? "").split(",").filter(Boolean), [withParam]);
   const [sort, setSort] = React.useState<(typeof SORTS)[number]>("A to Z");
   const [narrowing, setNarrowing] = React.useState(false);
   const q = useQuery({
-    queryKey: ["tag", id, withIds.join(","), sort],
-    queryFn: () => api.tag(id, { sort: sort === "A to Z" ? "asc" : "desc", with: withIds }),
+    queryKey: ["tag", id, withIds.join(","), sort, user?.id ?? null],
+    queryFn: () => api.tag(id, { sort: sort === "A to Z" ? "asc" : "desc", with: withIds, token }),
     placeholderData: keepPreviousData,
   });
 

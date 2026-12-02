@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, ScrollView, View } from "react-native";
 import { RecipeMediaGallery } from "@/components/recipe-media";
 import { LoadError, Loading, useTopInset } from "@/components/screen";
 import { Button, Chip, IconButton, IngredientRow, StepRow, Text, Toolbar } from "@/components/ui";
 import { api, authorName, recipeStepsOf, type RecipeResponse } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useHidePerson } from "@/lib/moderation";
 import { useTimerRoom } from "@/components/timers-list";
 import { useCooking } from "@/lib/cooking";
 import { useTimers } from "@/lib/timers";
@@ -66,6 +67,23 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
   const isFavorite = data?.viewer.isFavorite ?? false;
   const steps = data ? recipeStepsOf(data.recipe) : [];
 
+  const { hide, show } = useHidePerson();
+  // More: report the recipe, or hide (or show again) the person who added it.
+  // Only for signed-in people looking at someone else's recipe.
+  const openMore = () => {
+    if (!data?.viewer.authorId) return;
+    const author = { id: data.viewer.authorId, firstName: data.recipe.firstName };
+    const hidden = data.viewer.isAuthorHidden;
+    const hideLabel = hidden ? `Show ${author.firstName}'s recipes` : `Hide ${author.firstName}'s recipes`;
+    const run = (i: number) => {
+      if (i === 0) router.push(`/report/${id}`);
+      else if (i === 1) void (hidden ? show(author) : hide(author));
+    };
+    const options = ["Report recipe", hideLabel, "Cancel"];
+    if (Platform.OS === "ios") ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: 2, destructiveButtonIndex: 0 }, run);
+    else Alert.alert(data.recipe.title, undefined, [{ text: options[0], onPress: () => run(0) }, { text: options[1], onPress: () => run(1) }, { text: "Cancel", style: "cancel" }]);
+  };
+
   const startCooking = (title: string) => {
     cooking.start(id, title);
     router.push(`/cook/${id}`);
@@ -89,6 +107,7 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
                   variant={isFavorite ? "primary" : "glass"}
                   onPress={() => (token ? favorite.mutate(!isFavorite) : router.push("/sign-in"))}
                 />
+                {data.viewer.canReport && data.viewer.authorId ? <IconButton icon="more" label="More" onPress={openMore} /> : null}
               </>
             ) : null
           }

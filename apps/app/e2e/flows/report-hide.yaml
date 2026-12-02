@@ -1,0 +1,43 @@
+# Report a recipe, hide the person who added it, then show them again from
+# Account › Hidden people. Writes to the local D1 only (never run against live).
+appId: ${APP_ID}
+name: Report and hide
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow: ../subflows/sign-in.yaml
+# iPhone: the account sheet stays open after signing in.
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- tapOn: "Apple Crisp"
+- assertVisible: "Ingredients"
+- tapOn: "More"
+- takeScreenshot: report-menu
+- tapOn: "Report recipe"
+- assertVisible: "What's wrong"
+- tapOn: "Spam or not a recipe"
+- takeScreenshot: report-sheet
+- tapOn: "Send to the family admins"
+- assertVisible: "Thanks for telling us"
+- takeScreenshot: report-sent
+- tapOn: "Hide .*'s recipes"
+- tapOn: "Hide"
+# Back on the recipe; its menu now offers Show.
+- tapOn: "More"
+- assertVisible: "Show .*'s recipes"
+- tapOn: "Cancel"
+- runFlow:
+    when:
+      visible: "Back"
+    commands:
+      - tapOn: "Back"
+- assertNotVisible: "Apple Crisp"
+- tapOn: "Account"
+- tapOn: "Hidden people"
+- takeScreenshot: hidden-people
+- tapOn: "Show .*"
+- assertVisible: "No one is hidden"
+- tapOn: "Done"
+- assertVisible: "Apple Crisp"

@@ -114,6 +114,20 @@ function PersonCard({ person: p }: { person: AdminPerson }) {
               }
             />
           ) : null}
+          <Button
+            size="sm"
+            variant="text"
+            label="Remove from the cookbook"
+            onPress={() =>
+              ask(
+                `Remove ${p.firstName} from the cookbook?`,
+                `${p.firstName} is signed out everywhere and can't sign in again. Their email, password and favorites are erased. Recipes they added stay unless you delete them.`,
+                "Remove",
+                () => adminApi.removeMember(token!, p.id),
+                `${p.firstName} was removed`,
+              )
+            }
+          />
         </View>
       )}
     </View>

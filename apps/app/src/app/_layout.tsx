@@ -88,6 +88,12 @@ export default function RootLayout() {
               name="add-recipe"
               options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.grouped } }}
             />
+            {/* Report a recipe: a sheet over the recipe (centred on iPad). */}
+            <Stack.Screen
+              name="report/[id]"
+              options={{ presentation: "formSheet", sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.grouped } }}
+            />
+            <Stack.Screen name="hidden-people" options={{ presentation: "modal", contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="import-photos" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
             <Stack.Screen name="import-link" options={{ presentation: "fullScreenModal", gestureEnabled: false, contentStyle: { backgroundColor: colors.grouped } }} />
             {/* No swipe to dismiss: Cancel asks before throwing a recipe away. */}

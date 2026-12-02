@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import * as React from "react";
-import { KeyboardAvoidingView, Platform, ScrollView } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 import { Loading } from "@/components/screen";
 import { Button, SheetSurface, Text, TextField } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api, API_URL, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 // Join from an invite link (familycookbook://join/<token>, or pasted on the
@@ -79,6 +79,19 @@ export default function Join() {
                 textContentType="newPassword"
                 error={errors.password}
               />
+              <View className="gap-1 rounded-card bg-card p-4">
+                <Text variant="headline">Family rules</Text>
+                <Text variant="callout" className="text-muted-foreground">
+                  Keep it family-friendly. Nothing hurtful, explicit or spammy, and no one else’s private information. Anything that breaks these rules is removed, and so are people who break them.
+                </Text>
+              </View>
+              <Text variant="footnote" className="text-muted-foreground">
+                {"By joining you agree to the family rules and the "}
+                <Text variant="footnote" className="text-primary" accessibilityRole="link" onPress={() => Linking.openURL(`${API_URL}/privacy`)}>
+                  privacy policy
+                </Text>
+                .
+              </Text>
               {errors.form ? (
                 <Text variant="footnote" className="text-destructive">
                   {errors.form}
