@@ -35,7 +35,7 @@ export default function ReportRecipe() {
     setBusy(true);
     setError(null);
     try {
-      await api.reportRecipe(token, id, { reason, details: details.trim() });
+      await api.reportRecipe(token, id, { reason, details: details.trim() || undefined });
       setSent(true);
     } catch (e) {
       setError(

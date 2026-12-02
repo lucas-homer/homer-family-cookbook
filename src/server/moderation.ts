@@ -197,7 +197,7 @@ const RemoveInput = Schema.Struct({ userId: Id });
 /**
  * Remove someone from the cookbook: their account is erased as if they had
  * deleted it (they can't sign in; their name stays on what they added; admins
- * can delete those recipes). Not yourself, and never the last admin.
+ * can delete those recipes). Not yourself, so the admin doing it is always left.
  */
 export const removeMember = (
   user: SessionUser,

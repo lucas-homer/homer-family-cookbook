@@ -279,7 +279,7 @@ export const api = {
   deleteAccount: (token: string, password: string) => request<void>("me", { method: "DELETE", token, body: { password } }),
   /** Signed in, recipes by people you hid are left out of the Library, search and tags. */
   library: (token?: string | null) => request<{ recipes: LibraryRecipe[] }>("recipes", { token }),
-  reportRecipe: (token: string, recipeId: string, body: { reason: ReportReason; details: string }) =>
+  reportRecipe: (token: string, recipeId: string, body: { reason: ReportReason; details?: string }) =>
     request<{ id: string }>(`recipes/${encodeURIComponent(recipeId)}/report`, { method: "POST", token, body }),
   hiddenPeople: (token: string) => request<{ people: HiddenPerson[] }>("me/hidden", { token }),
   hidePerson: (token: string, authorId: string) => request<unknown>(`me/hidden/${encodeURIComponent(authorId)}`, { method: "PUT", token }),
