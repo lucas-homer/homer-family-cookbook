@@ -44,8 +44,10 @@ appId: ${APP_ID}
 
 # Cold start: the invite link launches the app from closed. Join must still
 # be a sheet over the tabs (not a full-screen card), and Cancel goes to Sign in.
+# (The https link: on a dev build the Expo launcher catches a familycookbook://
+# link when the app is closed.)
 - stopApp
-- openLink: familycookbook://join/e2e-not-a-real-invite
+- openLink: https://homerfamilycookbook.com/join/e2e-not-a-real-invite
 - runFlow:
     when:
       visible: "Open"
