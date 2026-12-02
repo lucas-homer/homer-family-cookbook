@@ -40,6 +40,8 @@ const paths = {
   play: <Path d="M8 5l11 7-11 7z" />,
   pause: <Path d="M8 5v14M16 5v14" />,
   photo: <><Rect x="3" y="5" width="18" height="14" rx="2" /><Circle cx="9" cy="10" r="1.5" /><Path d="M21 16l-5-5-9 8" /></>,
+  flag: <Path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  eyeOff: <><Path d="M3 3l18 18M10.6 6.1A9 9 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-3 3.6M6.6 6.6A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6a9 9 0 0 0 4.4-1.1" /><Path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>,
   gear: <><Circle cx="12" cy="12" r="3" /><Path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>,
 } as const;
 

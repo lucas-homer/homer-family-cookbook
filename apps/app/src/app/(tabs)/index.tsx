@@ -18,7 +18,7 @@ export default function Library() {
   const sidebar = useHasSidebar();
   const timerRoom = useTimerRoom();
   const { user, token } = useAuth();
-  const q = useQuery({ queryKey: ["library"], queryFn: api.library });
+  const q = useQuery({ queryKey: ["library", user?.id ?? null], queryFn: () => api.library(token) });
   const recent = useQuery({ queryKey: ["recent", user?.id], queryFn: () => api.recentlyViewed(token!), enabled: !!token });
   const [course, setCourse] = React.useState<string | null>(null);
 

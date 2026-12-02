@@ -5,6 +5,7 @@ import { SplitView, useRecipeOpener } from "@/components/split";
 import { Empty, LoadError, Loading, useTopInset, TabScreen } from "@/components/screen";
 import { useTimerRoom } from "@/components/timers-list";
 import { Icon, RecipeRow, Text } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
 import { api, authorName, coverOf } from "@/lib/api";
 import { useTheme } from "@/theme/use-theme";
 
@@ -25,7 +26,8 @@ export default function Search() {
   const { colors } = useTheme();
   const [text, setText] = React.useState("");
   const term = useDebounced(text.trim(), 250);
-  const q = useQuery({ queryKey: ["search", term], queryFn: ({ signal }) => api.search(term, signal), enabled: term.length > 0 });
+  const { token, user } = useAuth();
+  const q = useQuery({ queryKey: ["search", term, user?.id ?? null], queryFn: ({ signal }) => api.search(term, signal, token), enabled: term.length > 0 });
 
   return (
     <TabScreen>

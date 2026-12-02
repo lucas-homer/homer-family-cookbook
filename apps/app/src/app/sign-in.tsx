@@ -173,6 +173,13 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
             </Group>
           ) : null}
           <Group>
+            <ListRow
+              label="Hidden people"
+              onPress={() => {
+                onClose();
+                router.push("/hidden-people");
+              }}
+            />
             <ListRow label="Privacy policy" onPress={() => Linking.openURL(`${API_URL}/privacy`)} />
             {deleting ? null : <ListRow label="Delete account" destructive chevron={false} onPress={() => setDeleting(true)} />}
           </Group>

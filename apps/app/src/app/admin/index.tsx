@@ -32,7 +32,8 @@ export default function AdminHome() {
           <Section title="Tools">
             <Group>
               <Tool icon="mail" label="Invites" detail="Family link, email invites, revoke" href="/admin/invites" />
-              <Tool icon="person" label="People" detail="Roles, password resets, sign out everywhere" href="/admin/people" />
+              <Tool icon="flag" label="Reports" detail="Recipes people reported" href="/admin/reports" />
+              <Tool icon="person" label="People" detail="Roles, password resets, sign out everywhere, remove" href="/admin/people" />
               <Tool icon="tag" label="Tags" detail="Add, rename and regroup tags" href="/admin/tags" />
               <Tool icon="photo" label="Recipes without photos" detail="Find recipes that need a picture" href="/admin/photos" />
             </Group>

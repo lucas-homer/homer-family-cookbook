@@ -28,6 +28,7 @@ function Privacy() {
         <li>Your favorites and the recipes you recently viewed, so the app and site can show them to you.</li>
         <li>Sign-in sessions, so you stay signed in.</li>
         <li>Invites: the email address an invite was sent to, who sent it, and when it was used.</li>
+        <li>Reports you make about a recipe (who reported it, why, and your note), and the people whose recipes you hid.</li>
       </ul>
       <p className="mb-6">
         Like most websites, our hosting provider briefly keeps request logs (such as IP address and the page asked for)
@@ -43,6 +44,14 @@ function Privacy() {
         Only to run the cookbook: to sign you in, show recipes, and send the emails you ask for (an invite or a
         password reset link). Recipes, notes and photos are part of the shared cookbook (recipes and their photos can be
         read without signing in). Your favorites and recently viewed are visible only to you.
+      </p>
+
+      <h2 className="mb-2 mt-8 text-2xl">Family rules</h2>
+      <p className="mb-6">
+        Keep it family-friendly. Nothing hurtful, explicit or spammy, and no one else's private information. Anything
+        that breaks these rules is removed, and so are people who break them. Signed in, you can report a recipe from
+        its More menu; the family admins get an email and act on it, and the person who added it isn't told who
+        reported it. You can also hide someone's recipes so you don't see them; only you see the difference.
       </p>
 
       <h2 className="mb-2 mt-8 text-2xl">Where it's stored</h2>
