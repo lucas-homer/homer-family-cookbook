@@ -1,5 +1,5 @@
-# Signed out, an invite link opens Join in place of Sign in (one sheet, not a
-# second sheet stacked on top that slides under the status bar), and Cancel
+# Signed out, an invite link opens Join inside the Sign in sheet (one sheet, not
+# a second sheet stacked on top that slides under the status bar), and Cancel
 # goes back to Sign in. Same for a password reset link.
 # The tokens don't exist, so Join and Reset show their "not valid" state; the
 # sheet and its Cancel are the same either way.

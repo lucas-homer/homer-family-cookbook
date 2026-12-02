@@ -1,4 +1,4 @@
-import { router, Stack } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import * as React from "react";
 import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 import { Button, Group, ListRow, SheetSurface, Text, TextField } from "@/components/ui";
@@ -34,6 +34,12 @@ export default function SignIn() {
   // The iPhone and iPad app needs an account (the website stays open to read),
   // so signed out there's nothing behind this sheet to go back to.
   const required = Platform.OS !== "web";
+  // No swiping the sheet away while signed out. The sheet belongs to the
+  // (auth) group, so the option goes on the group's screen in the root stack.
+  const navigation = useNavigation();
+  React.useEffect(() => {
+    navigation.getParent()?.setOptions({ gestureEnabled: !(required && !user) });
+  }, [navigation, required, user]);
 
   if (user) return <AccountSheet onClose={close} />;
 
@@ -54,7 +60,6 @@ export default function SignIn() {
 
   return (
     <SheetSurface title="Sign in" cancel={required ? undefined : { label: "Cancel", onPress: close }} fill>
-      {required ? <Stack.Screen options={{ gestureEnabled: false }} /> : null}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
         <ScrollView contentContainerClassName="gap-3 px-4 pt-2" keyboardShouldPersistTaps="handled">
           {required ? (

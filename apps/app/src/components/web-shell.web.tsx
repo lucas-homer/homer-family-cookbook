@@ -61,7 +61,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const SHEETS = new Set(["sign-in", "join", "reset-password"]);
+const SHEETS = new Set(["(auth)"]);
 
 function CenteredSheet({ children }: { children: React.ReactNode }) {
   return (
