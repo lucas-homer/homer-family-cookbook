@@ -1,17 +1,20 @@
-# Library loads, a recipe opens, and the test user can sign in.
+# Signed out the app shows only Sign in; the test user signs in, the Library
+# loads and a recipe opens.
 appId: ${APP_ID}
 name: Smoke
 ---
 - runFlow: ../subflows/launch.yaml
+- assertNotVisible: "Library"
+- takeScreenshot: sign-in-required
+- runFlow: ../subflows/sign-in.yaml
+# iPhone: the account sheet can stay open after signing in.
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
+- assertVisible: "Library"
 - takeScreenshot: library
 - tapOn: "Apple Crisp"
 - assertVisible: "Ingredients"
 - takeScreenshot: recipe
-# iPad shows the recipe in a side pane with no Back button.
-- runFlow:
-    when:
-      visible: "Back"
-    commands:
-      - tapOn: "Back"
-- runFlow: ../subflows/sign-in.yaml
-- takeScreenshot: signed-in
