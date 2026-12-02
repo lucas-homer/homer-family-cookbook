@@ -8,6 +8,7 @@ import { isResetTokenOpen, requestPasswordReset, resetPassword } from "../auth/p
 import { limitLoginAttempts, limitResetRequests } from "../auth/rate-limit";
 import { sendEmail } from "../email";
 import { deleteAccount } from "../account";
+import { hiddenRecipeIds, hideAuthor, listHiddenPeople, reportRecipe, showAuthor } from "../moderation";
 import { createSession, deleteSession, validateSession } from "../auth/session";
 import { readCategories, readCategory } from "../categories/read";
 import { type AppError, Unauthenticated } from "../errors";
@@ -165,7 +166,17 @@ const routes: ReadonlyArray<ApiRoute> = [
         return new Response(null, { status: 204 });
       }),
   },
-  { method: "GET", pattern: /^recipes$/, run: () => Effect.map(listLibrary, (recipes) => json({ recipes })) },
+  {
+    // The Library. Signed in, recipes by people you hid are left out.
+    method: "GET",
+    pattern: /^recipes$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const hidden = yield* Effect.flatMap(optionalUser(request), hiddenRecipeIds);
+        const recipes = yield* listLibrary;
+        return json({ recipes: recipes.filter((r) => !hidden.has(r.id)) });
+      }),
+  },
   {
     method: "GET",
     pattern: /^recipes\/([^/]+)$/,
@@ -175,8 +186,46 @@ const routes: ReadonlyArray<ApiRoute> = [
         const user = yield* optionalUser(request);
         const viewer = yield* readRecipeViewerData(user, { recipeId });
         const media = yield* listRecipeMedia(recipe.id);
-        return json({ recipe: { ...recipe, media }, viewer: { isFavorite: viewer.isFavorite, canEditRecipe: viewer.canEditRecipe, notes: viewer.notes } });
+        return json({
+          recipe: { ...recipe, media },
+          viewer: {
+            isFavorite: viewer.isFavorite,
+            canEditRecipe: viewer.canEditRecipe,
+            notes: viewer.notes,
+            // Report and hide: for signed-in people who didn't add the recipe.
+            canReport: viewer.canReport,
+            authorId: viewer.authorId,
+            isAuthorHidden: viewer.isAuthorHidden,
+          },
+        });
       }),
+  },
+  {
+    // Report a recipe to the family admins: { reason, details? }.
+    method: "POST",
+    pattern: /^recipes\/([^/]+)\/report$/,
+    run: (request, url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json(yield* reportRecipe(user, { ...body, recipeId }, { siteUrl: siteUrlFor(url), send: sendEmail }), 201);
+      }),
+  },
+  {
+    // People whose recipes you hid.
+    method: "GET",
+    pattern: /^me\/hidden$/,
+    run: (request) => Effect.map(Effect.flatMap(requireUser(request), listHiddenPeople), (people) => json({ people })),
+  },
+  {
+    method: "PUT",
+    pattern: /^me\/hidden\/([^/]+)$/,
+    run: (request, _url, [authorId]) => Effect.flatMap(requireUser(request), (user) => Effect.map(hideAuthor(user, { authorId }), json)),
+  },
+  {
+    method: "DELETE",
+    pattern: /^me\/hidden\/([^/]+)$/,
+    run: (request, _url, [authorId]) => Effect.flatMap(requireUser(request), (user) => Effect.map(showAuthor(user, { authorId }), json)),
   },
   {
     // Create a recipe. Same body and checks as the website's form; see RecipeInput.
@@ -300,20 +349,26 @@ const routes: ReadonlyArray<ApiRoute> = [
   {
     method: "GET",
     pattern: /^tags\/([^/]+)$/,
-    run: (_request, url, [categoryId]) =>
+    run: (request, url, [categoryId]) =>
       Effect.gen(function* () {
         const { sort } = yield* Schema.decodeUnknownEffect(Schema.Struct({ sort: SortParam }))(query(url)).pipe(
           Effect.orElseSucceed(() => ({ sort: undefined })),
         );
         const withIds = (url.searchParams.get("with") ?? "").split(",").filter(Boolean);
         const page = yield* readCategory({ categoryId, sort: sort ?? "asc", with: withIds });
-        return json(page);
+        const hidden = yield* Effect.flatMap(optionalUser(request), hiddenRecipeIds);
+        return json({ ...page, recipes: page.recipes.filter((r) => !hidden.has(r.id)) });
       }),
   },
   {
     method: "GET",
     pattern: /^search$/,
-    run: (_request, url) => Effect.map(searchRecipes({ q: url.searchParams.get("q") ?? "" }), (results) => json({ results })),
+    run: (request, url) =>
+      Effect.gen(function* () {
+        const results = yield* searchRecipes({ q: url.searchParams.get("q") ?? "" });
+        const hidden = yield* Effect.flatMap(optionalUser(request), hiddenRecipeIds);
+        return json({ results: results.filter((r) => !hidden.has(r.id)) });
+      }),
   },
   {
     method: "GET",

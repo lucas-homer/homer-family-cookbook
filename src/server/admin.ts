@@ -34,7 +34,7 @@ export const adminOverview = (user: SessionUser) =>
     const [counts] = yield* sql<AdminOverview["counts"]>`
       SELECT
         (SELECT count(*) FROM recipes) AS recipes,
-        (SELECT count(*) FROM users) AS people,
+        (SELECT count(*) FROM users WHERE deleted_at IS NULL) AS people,
         (SELECT count(*) FROM recipe_media WHERE kind = 'photo') AS photos,
         (SELECT count(*) FROM recipes WHERE created_at >= ${monthAgo}) AS recipes_this_month,
         (SELECT count(*) FROM invites WHERE used_at IS NULL AND expires_at > ${now.toISOString()}) AS open_invites,
@@ -45,7 +45,7 @@ export const adminOverview = (user: SessionUser) =>
       FROM recipes r JOIN users u ON u.id = r.user_id
       ORDER BY r.created_at DESC, r.id LIMIT 6`;
     const newestPeople = yield* sql<AdminOverview["newestPeople"][number]>`
-      SELECT id, first_name, last_name, created_at FROM users ORDER BY created_at DESC, id LIMIT 6`;
+      SELECT id, first_name, last_name, created_at FROM users WHERE deleted_at IS NULL ORDER BY created_at DESC, id LIMIT 6`;
     return { counts: counts!, recentRecipes, newestPeople } satisfies AdminOverview;
   });
 
@@ -79,6 +79,7 @@ export const listPeople = (user: SessionUser) =>
           coalesce((SELECT max(rr.updated_at) FROM recipe_reads rr WHERE rr.user_id = u.id), '')
         ), '') AS last_active_at
       FROM users u
+      WHERE u.deleted_at IS NULL
       ORDER BY u.first_name COLLATE NOCASE, u.last_name COLLATE NOCASE, u.id`;
   });
 

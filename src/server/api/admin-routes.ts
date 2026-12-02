@@ -6,6 +6,7 @@ import { listInvites } from "../auth/invites";
 import { requestPasswordReset } from "../auth/password-reset";
 import { createCategory, listAdminCategories, updateCategory } from "../categories-admin";
 import { sendEmail } from "../email";
+import { listReports, removeMember, resolveReport } from "../moderation";
 import { type ApiRoute, json, readJson, requireUser, siteUrlFor } from "./http";
 
 // Admin dashboard API, /api/v1/admin/*. Every route needs an admin's bearer token.
@@ -53,6 +54,32 @@ export const adminRoutes: ReadonlyArray<ApiRoute> = [
         const email = yield* emailOf(admin, { userId });
         yield* requestPasswordReset({ email }, { siteUrl: siteUrlFor(url), send: sendEmail });
         return json({ ok: true }, 202);
+      }),
+  },
+  {
+    // Remove someone from the cookbook (erases their account; their recipes stay until deleted).
+    method: "DELETE",
+    pattern: /^admin\/people\/([^/]+)$/,
+    run: (request, _url, [userId]) =>
+      Effect.gen(function* () {
+        const admin = yield* asAdmin(request);
+        return json(yield* removeMember(admin, { userId }));
+      }),
+  },
+  {
+    method: "GET",
+    pattern: /^admin\/reports$/,
+    run: (request) => Effect.map(Effect.flatMap(asAdmin(request), listReports), (reports) => json({ reports })),
+  },
+  {
+    // { action: "dismiss" | "delete-recipe" | "remove-member" }
+    method: "POST",
+    pattern: /^admin\/reports\/([^/]+)\/resolve$/,
+    run: (request, _url, [reportId]) =>
+      Effect.gen(function* () {
+        const admin = yield* asAdmin(request);
+        const body = yield* readJson(request);
+        return json(yield* resolveReport(admin, { reportId, action: body.action }));
       }),
   },
   {

@@ -22,6 +22,25 @@ const invalid = (fieldErrors: Record<string, string>) => new InvalidInput({ fiel
 
 export const deletedEmail = (userId: string) => `deleted-${userId}@deleted.invalid`;
 
+/**
+ * The statements that erase someone's personal data and stop them signing in,
+ * keeping their name on what they added. Used by deleting your own account
+ * and by an admin removing someone (moderation.ts). Run them as one batch.
+ */
+export const eraseAccountStatements = (db: D1Client, userId: string, now: string) => [
+  db`DELETE FROM sessions WHERE user_id = ${userId}`,
+  db`DELETE FROM password_resets WHERE user_id = ${userId}`,
+  db`DELETE FROM favorites WHERE user_id = ${userId}`,
+  db`DELETE FROM recipe_reads WHERE user_id = ${userId}`,
+  db`DELETE FROM invite_uses WHERE user_id = ${userId}`,
+  db`DELETE FROM hidden_authors WHERE user_id = ${userId}`,
+  db`UPDATE invites SET expires_at = '1970-01-01T00:00:00.000Z'
+    WHERE created_by = ${userId} AND used_at IS NULL AND expires_at > ${now}`,
+  db`UPDATE users SET email = ${deletedEmail(userId)}, password_hash = NULL, role = 'MEMBER',
+      deleted_at = ${now}, updated_at = ${now}
+    WHERE id = ${userId}`,
+] as const;
+
 export const deleteAccount = (
   user: SessionUser,
   input: unknown,
@@ -44,16 +63,5 @@ export const deleteAccount = (
 
     const now = new Date(yield* Clock.currentTimeMillis).toISOString();
     // One batch, all or nothing.
-    yield* db.batch([
-      db`DELETE FROM sessions WHERE user_id = ${user.id}`,
-      db`DELETE FROM password_resets WHERE user_id = ${user.id}`,
-      db`DELETE FROM favorites WHERE user_id = ${user.id}`,
-      db`DELETE FROM recipe_reads WHERE user_id = ${user.id}`,
-      db`DELETE FROM invite_uses WHERE user_id = ${user.id}`,
-      db`UPDATE invites SET expires_at = '1970-01-01T00:00:00.000Z'
-        WHERE created_by = ${user.id} AND used_at IS NULL AND expires_at > ${now}`,
-      db`UPDATE users SET email = ${deletedEmail(user.id)}, password_hash = NULL, role = 'MEMBER',
-          deleted_at = ${now}, updated_at = ${now}
-        WHERE id = ${user.id}`,
-    ]);
+    yield* db.batch(eraseAccountStatements(db, user.id, now));
   });

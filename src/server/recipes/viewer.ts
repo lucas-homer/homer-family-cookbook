@@ -20,6 +20,11 @@ export interface RecipeViewerData {
   readonly user: SessionUser | null;
   readonly isFavorite: boolean;
   readonly canEditRecipe: boolean;
+  /** Signed in and not the recipe's author: may report it or hide its author. */
+  readonly canReport: boolean;
+  /** The recipe's author, for "Hide …'s recipes". Null when signed out. */
+  readonly authorId: string | null;
+  readonly isAuthorHidden: boolean;
   readonly notes: ReadonlyArray<RecipeNote>;
 }
 

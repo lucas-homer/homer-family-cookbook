@@ -87,7 +87,7 @@ describe("API reads", () => {
   it("reads a recipe publicly, and adds favorite and edit rights when signed in", async () => {
     const anon = await call("recipes/api-1");
     expect(anon.body?.recipe.title).toBe("Buttermilk Biscuits");
-    expect(anon.body?.viewer).toEqual({ isFavorite: false, canEditRecipe: false, notes: [] });
+    expect(anon.body?.viewer).toEqual({ isFavorite: false, canEditRecipe: false, canReport: false, authorId: null, isAuthorHidden: false, notes: [] });
 
     const { body } = await signIn();
     const mine = await call("recipes/api-1", { token: body!.token });
@@ -273,5 +273,41 @@ describe("API recipe import", () => {
     expect((await call("recipe-import/photos", { method: "POST", token: session.token, body: JSON.stringify({ photos: [] }) })).status).toBe(400);
     const photos = JSON.stringify({ photos: [{ type: "image/jpeg", data: "A".repeat(200) }] });
     expect(await call("recipe-import/photos", { method: "POST", token: session.token, body: photos })).toMatchObject({ status: 503, body: { error: "AiUnavailable" } });
+  });
+});
+
+const tokenFor = async (userId: string) => (await runtime.runPromise(createSession(userId))).token;
+
+describe("API report and hide", () => {
+  it("hides a person's recipes from the Library, search and tags for that viewer only", async () => {
+    const token = await tokenFor("api-user");
+    expect((await call("me/hidden/api-other", { method: "PUT", token })).status).toBe(200);
+    const ids = (list: Array<{ id: string }>) => list.map((r) => r.id);
+    expect(ids((await call("recipes", { token })).body!.recipes)).not.toContain("api-2");
+    expect(ids((await call("recipes")).body!.recipes)).toContain("api-2");
+    expect(ids((await call("search?q=apple", { token })).body!.results)).not.toContain("api-2");
+    expect(ids((await call("tags/api-breads", { token })).body!.recipes)).toEqual(["api-1"]);
+    expect((await call("me/hidden", { token })).body!.people).toEqual([{ id: "api-other", firstName: "Ben", lastName: null }]);
+    const viewer = (await call("recipes/api-2", { token })).body!.viewer;
+    expect(viewer).toMatchObject({ canReport: true, authorId: "api-other", isAuthorHidden: true });
+
+    expect((await call("me/hidden/api-other", { method: "DELETE", token })).status).toBe(200);
+    expect(ids((await call("recipes", { token })).body!.recipes)).toContain("api-2");
+  });
+
+  it("reports a recipe, and needs a sign-in", async () => {
+    const token = await tokenFor("api-user");
+    expect((await call("recipes/api-2/report", { method: "POST", body: JSON.stringify({ reason: "spam" }) })).status).toBe(401);
+    const res = await call("recipes/api-2/report", { method: "POST", token, body: JSON.stringify({ reason: "spam", details: "x" }) });
+    expect(res.status).toBe(201);
+    expect(res.body?.id).toBeTruthy();
+    const own = await call("recipes/api-1/report", { method: "POST", token, body: JSON.stringify({ reason: "spam" }) });
+    expect(own.status).toBe(400);
+  });
+
+  it("keeps admin reports and removing people for admins", async () => {
+    const token = await tokenFor("api-user");
+    expect((await call("admin/reports", { token })).status).toBe(403);
+    expect((await call("admin/people/api-other", { method: "DELETE", token })).status).toBe(403);
   });
 });
