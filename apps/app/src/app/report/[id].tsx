@@ -3,11 +3,10 @@ import * as React from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRecipe } from "@/components/recipe-detail";
-import { Button, Group, Icon, Text, TextAction, TextField } from "@/components/ui";
+import { Button, Group, Icon, SheetSurface, Text, TextField } from "@/components/ui";
 import { api, ApiError, REPORT_REASONS, type ReportReason } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useHidePerson } from "@/lib/moderation";
-import { cn } from "@/lib/utils";
 
 // Report a recipe to the family admins (App Store guideline 1.2). They get an
 // email and act on it in Admin › Reports. The person who added it isn't told
@@ -52,13 +51,9 @@ export default function ReportRecipe() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 bg-grouped">
-      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <View className={cn("min-h-[44px] flex-row items-center justify-between px-4", Platform.OS === "ios" ? "pt-4" : "pt-2")}>
-          {sent ? <View className="w-[60px]" /> : <TextAction label="Cancel" tone="foreground" onPress={close} />}
-          <Text variant="headline">{sent ? "Report sent" : "Report recipe"}</Text>
-          <View className="w-[60px]" />
-        </View>
+    <SheetSurface title={sent ? "Report sent" : "Report recipe"} cancel={sent ? undefined : { label: "Cancel", onPress: close }} fill>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
+      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }} keyboardShouldPersistTaps="handled">
         {sent ? (
           <View className="items-center gap-3 px-6 pt-6">
             <View className="h-16 w-16 items-center justify-center rounded-full bg-success">
@@ -104,6 +99,7 @@ export default function ReportRecipe() {
           </View>
         )}
       </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SheetSurface>
   );
 }
