@@ -16,9 +16,9 @@ name: Report and hide
 - tapOn: "Hidden people"
 - repeat:
     while:
-      visible: "Show"
+      visible: "Show .*"
     commands:
-      - tapOn: "Show"
+      - tapOn: "Show .*"
 - assertVisible: "No one is hidden"
 - tapOn: "Done"
 - tapOn: "Apple Crisp"
@@ -44,9 +44,9 @@ name: Report and hide
       - assertNotVisible: "Apple Crisp"
 - tapOn: "Account"
 - tapOn: "Hidden people"
-- assertVisible: "Show"
+- assertVisible: "Show .*"
 - takeScreenshot: hidden-people
-- tapOn: "Show"
+- tapOn: "Show .*"
 - assertVisible: "No one is hidden"
 - tapOn: "Done"
 - assertVisible: "Apple Crisp"
