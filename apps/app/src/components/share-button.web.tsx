@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Alert, Linking, Pressable, View } from "react-native";
 import { Button, Glass, Icon, IconButton, Text, Toast, type IconName } from "@/components/ui";
 import { recipeUrl } from "@/lib/api";
 import { useHasSidebar } from "@/lib/layout";
@@ -45,8 +45,10 @@ export function ShareButton({ id, title }: { id: string; title: string }) {
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch {
-      // No clipboard access (an old browser, or a page without focus): fall back to the system menu or nothing.
+      // No clipboard access (an old browser, or a page without focus): the
+      // system menu where there is one, else show the link to copy by hand.
       if (canSystemShare()) void systemShare(title, url);
+      else Alert.alert("Couldn't copy the link", url);
     }
   };
   const email = () => {
