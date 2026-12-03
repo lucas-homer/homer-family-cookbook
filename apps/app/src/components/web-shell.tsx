@@ -1,4 +1,4 @@
-import { router, useRootNavigationState, useSegments } from "expo-router";
+import { router, useGlobalSearchParams, useRootNavigationState, useSegments } from "expo-router";
 import * as React from "react";
 import { useAuth } from "@/lib/auth";
 
@@ -13,9 +13,12 @@ export function WebShell({ children }: { children: React.ReactNode }) {
   const segments = useSegments() as string[];
   const nav = useRootNavigationState();
   const first = segments[0] ?? "";
+  // A shared recipe link: Sign in names the recipe, and signing in lands on it.
+  const { id } = useGlobalSearchParams<{ id?: string }>();
+  const recipe = first === "recipe" && typeof id === "string" ? id : null;
   React.useEffect(() => {
     if (!nav?.key || !ready || user || first === "(auth)") return;
-    router.push("/sign-in");
-  }, [nav?.key, ready, user, first]);
+    router.push(recipe ? { pathname: "/sign-in", params: { recipe } } : "/sign-in");
+  }, [nav?.key, ready, user, first, recipe]);
   return <>{children}</>;
 }

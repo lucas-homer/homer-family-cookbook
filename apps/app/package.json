@@ -28,6 +28,7 @@
     "expo-speech-recognition": "~58.0.2",
     "expo-status-bar": "~58.0.5",
     "expo-video": "~58.0.14",
+    "expo-web-browser": "~58.1.0",
     "expo-widgets": "~58.0.30",
     "nativewind": "^4.2.7",
     "react": "19.3.0",

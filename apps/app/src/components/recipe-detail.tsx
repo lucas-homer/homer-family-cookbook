@@ -4,6 +4,7 @@ import * as React from "react";
 import { ActionSheetIOS, Alert, Platform, ScrollView, View } from "react-native";
 import { RecipeMediaGallery } from "@/components/recipe-media";
 import { LoadError, Loading, useTopInset } from "@/components/screen";
+import { ShareButton } from "@/components/share-button";
 import { Button, Chip, IconButton, IngredientRow, StepRow, Text, Toolbar } from "@/components/ui";
 import { api, authorName, recipeStepsOf, type RecipeResponse } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -101,6 +102,7 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
             data ? (
               <>
                 {data.viewer.canEditRecipe ? <IconButton icon="edit" label="Edit recipe" onPress={() => router.push(`/edit-recipe/${id}`)} /> : null}
+                <ShareButton id={id} title={data.recipe.title} />
                 <IconButton
                   icon="heart"
                   label={isFavorite ? "Remove from favorites" : "Add to favorites"}
