@@ -97,6 +97,8 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
         contentContainerStyle={{ paddingTop: top, paddingHorizontal: pad, paddingBottom: 80 + timerRoom, width: "100%", maxWidth: MAX_WIDTH + pad * 2, alignSelf: "center" }}
       >
         <Toolbar
+          // Above the photo that follows, so the website's Share menu draws on top of it.
+          className="z-10"
           left={onBack ? <IconButton icon="back" label="Back" onPress={onBack} /> : null}
           right={
             data ? (
