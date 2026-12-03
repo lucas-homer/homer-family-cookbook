@@ -13,6 +13,15 @@ const webOrigin = Platform.OS === "web" && typeof window !== "undefined" ? windo
 export const API_URL: string =
   process.env.EXPO_PUBLIC_API_URL || webOrigin || (Constants.expoConfig?.extra?.apiUrl as string | undefined) || DEFAULT_API;
 
+/**
+ * The website's address, for links people share. Always the real site in the
+ * apps (a dev build's API_URL can be a Mac on the home network); the website
+ * shares its own address.
+ */
+export const SITE_URL: string = webOrigin || DEFAULT_API;
+/** A recipe's shareable address. On a phone with the app it opens the app. */
+export const recipeUrl = (id: string) => `${SITE_URL}/recipe/${encodeURIComponent(id)}`;
+
 export type Role = "ADMIN" | "MEMBER";
 export interface User {
   id: string;

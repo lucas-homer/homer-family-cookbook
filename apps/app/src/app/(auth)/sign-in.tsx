@@ -1,14 +1,18 @@
-import { router, useNavigation } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import * as React from "react";
 import { Alert, Linking, Platform, ScrollView, View } from "react-native";
 import { Button, Group, ListRow, SheetSurface, Text, TextField } from "@/components/ui";
-import { api, API_URL, ApiError, authorName, inviteTokenFrom } from "@/lib/api";
+import { api, API_URL, ApiError, authorName, inviteTokenFrom, recipeUrl } from "@/lib/api";
+import { useRecipe } from "@/components/recipe-detail";
 import { useAuth } from "@/lib/auth";
 
 // Sign in (or, when signed in, the account sheet with Sign out). Signup is
 // invite-only and happens from the invite link.
 export default function SignIn() {
   const { user, signIn } = useAuth();
+  // Opened from a shared recipe link while signed out (see web-shell.tsx).
+  const { recipe } = useLocalSearchParams<{ recipe?: string }>();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -62,9 +66,7 @@ export default function SignIn() {
     <SheetSurface title="Sign in" cancel={required ? undefined : { label: "Cancel", onPress: close }} fill>
       <View className="flex-1">
         <ScrollView contentContainerClassName="gap-3 px-4 pt-2 pb-8" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-          {required ? (
-            <Text variant="title2">Welcome to the Homer Family Cookbook</Text>
-          ) : null}
+          {required ? <SignInTitle recipeId={recipe} /> : null}
           <Text variant="callout" className="text-muted-foreground">
             {required
               ? "The app is for family and friends. Sign in with the email and password you use on homerfamilycookbook.com, or join with the invite link a family admin sent you."
@@ -103,6 +105,20 @@ export default function SignIn() {
           ) : (
             <Button label="Forgot password?" variant="text" size="sm" onPress={forgot} />
           )}
+          {required && recipe ? (
+            <>
+              <Text variant="section" className="pt-5">
+                No account?
+              </Text>
+              <Button
+                label="Read it on the website"
+                icon="link"
+                variant="secondary"
+                block
+                onPress={() => void WebBrowser.openBrowserAsync(recipeUrl(recipe)).catch(() => {})}
+              />
+            </>
+          ) : null}
           <Text variant="section" className="pt-5">
             New to the cookbook?
           </Text>
@@ -228,4 +244,16 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
       </View>
     </SheetSurface>
   );
+}
+
+/** "Sign in to open <recipe>" when a shared recipe link brought you here. */
+function SignInTitle({ recipeId }: { recipeId?: string }) {
+  if (!recipeId) return <Text variant="title2">Welcome to the Homer Family Cookbook</Text>;
+  return <RecipeSignInTitle id={recipeId} />;
+}
+
+function RecipeSignInTitle({ id }: { id: string }) {
+  const { q } = useRecipe(id);
+  const title = q.data?.recipe.title;
+  return <Text variant="title2">{title ? `Sign in to open ${title}` : "Welcome to the Homer Family Cookbook"}</Text>;
 }
