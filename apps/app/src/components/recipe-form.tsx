@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, TextInput, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { durationLabel, MAX_TIMERS_PER_STEP, MAX_TIMER_SECONDS, MIN_TIMER_SECONDS } from "@shared/recipe-steps";
 import { PhotoDragScrollLock } from "@/components/photo-grid";
-import { AddRow, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField } from "@/components/ui";
+import { AddRow, autoGrowProps, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField, useAutoGrow } from "@/components/ui";
 import { api, toTag } from "@/lib/api";
 import {
   newIngredient,
@@ -72,6 +72,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
         <ScrollView
           scrollEnabled={!scrollLocked}
           automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: bottom }}
         >
@@ -106,6 +107,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
           key={section}
           scrollEnabled={!scrollLocked}
           automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
         >
@@ -147,7 +149,8 @@ function BasicsSection({ draft, setDraft, errors, photos, fresh }: { draft: Draf
         tone={fresh.has("title") ? "heard" : "default"}
         error={errors.title}
         autoCapitalize="words"
-        returnKeyType="next"
+        returnKeyType="done"
+        wrap
       />
       <View className="gap-1">
         <TagField tags={picked} onAdd={() => setPicking(true)} onRemove={toggle} />
@@ -204,6 +207,8 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
 // ---------- Ingredients ----------
 
 function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string>; fresh: ReadonlySet<string> }) {
+  // Wide enough for "2 tablespoons" without breaking the word, where there's room.
+  const roomy = useWindowDimensions().width >= WIDE_FORM_MIN_WIDTH;
   const [focusKey, setFocusKey] = React.useState<string | null>(null);
   const update = (key: string, patch: Partial<DraftIngredient>) =>
     setDraft((d) => ({ ...d, ingredients: d.ingredients.map((i) => (i.key === key ? { ...i, ...patch } : i)) }));
@@ -260,7 +265,7 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
                 onChangeText={(quantity) => update(row.key, { quantity })}
                 multiline
                 blurOnSubmit
-                className="w-[92px] font-sans-semibold"
+                className={cn(roomy ? "w-[116px]" : "w-[92px]", "font-sans-semibold")}
               />
               <PlainInput
                 label={`Ingredient ${i + 1}`}
@@ -302,18 +307,22 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
   );
 }
 
-function PlainInput({ label, className, ...props }: React.ComponentProps<typeof TextInput> & { label: string; className?: string }) {
+/** Ingredient and step text: grows to show all of it, so the page scrolls, never the field. */
+function PlainInput({ label, className, style, ...props }: React.ComponentProps<typeof TextInput> & { label: string; className?: string }) {
   const { colors } = useTheme();
+  const ref = useAutoGrow(props.value);
   return (
     <TextInput
+      ref={ref}
+      numberOfLines={autoGrowProps.numberOfLines}
       testID={label}
       accessibilityLabel={label}
       placeholderTextColor={colors.placeholder}
       selectionColor={colors.primary}
       cursorColor={colors.primary}
       className={cn("min-h-[44px] py-2.5 font-sans text-body text-foreground", className)}
-      style={{ outlineStyle: "none" } as object}
       {...props}
+      style={[{ outlineStyle: "none" } as object, autoGrowProps.style, style]}
     />
   );
 }

@@ -17,3 +17,4 @@ export * from "./voice";
 export * from "./tags";
 export * from "./swipe";
 export * from "./edge-scroll";
+export * from "./auto-grow";
