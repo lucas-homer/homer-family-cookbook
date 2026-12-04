@@ -129,3 +129,90 @@ describe("recipe media", () => {
     expect(await (env as unknown as { MEDIA: R2Bucket }).MEDIA.head(`recipes/m-3/${id}`)).toBeNull();
   });
 });
+
+describe("cropping and reordering", () => {
+  const png = (): Uint8Array<ArrayBuffer> => {
+    const bytes = new Uint8Array(64);
+    bytes.set([0x89, 0x50, 0x4e, 0x47]);
+    return bytes;
+  };
+  const replace = (recipeId: string, mediaId: string, token: string | undefined, bytes: Uint8Array<ArrayBuffer>, type = "image/jpeg") =>
+    call(`recipes/${recipeId}/media/${mediaId}?width=600&height=600`, {
+      method: "PUT",
+      token,
+      body: bytes,
+      headers: { "Content-Type": type, "Content-Length": String(bytes.byteLength) },
+    });
+  const order = (recipeId: string, token: string | undefined, ids: string[]) =>
+    call(`recipes/${recipeId}/media/order`, { method: "PUT", token, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+  const ids = async (recipeId: string) => ((await call(`recipes/${recipeId}`)).body!.recipe.media as { id: string }[]).map((m) => m.id);
+
+  beforeAll(async () => {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        yield* sql`INSERT INTO recipes (id, title, instructions, user_id) VALUES ('m-4', 'Cake', 'Bake', 'm-ada'), ('m-5', 'Soup', 'Simmer', 'm-ada')`;
+      }),
+    );
+  });
+
+  it("puts a cropped photo in the old one's place and keeps the original", async () => {
+    const original = png();
+    const a = (await upload("m-4", ada, original, "image/png")).body!.media.id as string;
+    const b = (await upload("m-4", ada, jpeg())).body!.media.id as string;
+
+    expect((await replace("m-4", a, ben, jpeg(80))).status).toBe(403);
+    expect((await replace("m-4", a, undefined, jpeg(80))).status).toBe(401);
+
+    const first = await replace("m-4", a, ada, jpeg(80));
+    expect(first.status).toBe(200);
+    const a2 = first.body!.media.id as string;
+    expect(a2).not.toBe(a);
+    expect(first.body!.media).toMatchObject({ kind: "photo", width: 600, height: 600 });
+    expect(await ids("m-4")).toEqual([a2, b]);
+    expect((await call("recipes")).body?.recipes.find((r: { id: string }) => r.id === "m-4").coverMediaId).toBe(a2);
+
+    // The original is kept and served for the next crop, the old id is gone.
+    expect((await send(`media/${a}`)).status).toBe(404);
+    const orig = await send(`media/${a2}/original`);
+    expect(orig.headers.get("Content-Type")).toBe("image/png");
+    expect(new Uint8Array(await orig.arrayBuffer())).toEqual(original);
+
+    // Cropping again starts from the same original and drops the first crop.
+    const a3 = (await replace("m-4", a2, ada, jpeg(96))).body!.media.id as string;
+    expect(await ids("m-4")).toEqual([a3, b]);
+    expect(new Uint8Array(await (await send(`media/${a3}/original`)).arrayBuffer())).toEqual(original);
+    const { env } = await import("cloudflare:workers");
+    const bucket = (env as unknown as { MEDIA: R2Bucket }).MEDIA;
+    expect(await bucket.head(`recipes/m-4/${a2}`)).toBeNull();
+
+    // An uncropped photo's original is itself.
+    expect((await send(`media/${b}/original`)).status).toBe(200);
+
+    // Removing it removes the original too.
+    expect((await call(`recipes/m-4/media/${a3}`, { method: "DELETE", token: ada })).status).toBe(200);
+    expect(await bucket.head(`recipes/m-4/${a}`)).toBeNull();
+  });
+
+  it("won't crop a video or take a non-image", async () => {
+    const mp4 = new Uint8Array(64);
+    mp4.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+    const v = (await upload("m-5", ada, mp4, "video/mp4")).body!.media.id as string;
+    expect((await replace("m-5", v, ada, jpeg())).body?.fieldErrors.file).toMatch(/Only photos/);
+    const p = (await upload("m-5", ada, jpeg())).body!.media.id as string;
+    expect((await replace("m-5", p, ada, mp4, "video/mp4")).status).toBe(400);
+    expect((await replace("m-5", "nope", ada, jpeg())).status).toBe(404);
+  });
+
+  it("reorders, only for the owner, and only with every id once", async () => {
+    const [v, p] = await ids("m-5");
+    expect((await order("m-5", ben, [p!, v!])).status).toBe(403);
+    expect((await order("m-5", ada, [p!])).status).toBe(400);
+    expect((await order("m-5", ada, [p!, p!])).status).toBe(400);
+    expect((await order("m-5", ada, [p!, "other"])).status).toBe(400);
+    const res = await order("m-5", ada, [p!, v!]);
+    expect(res.status).toBe(200);
+    expect(res.body!.media.map((m: { id: string }) => m.id)).toEqual([p, v]);
+    expect(await ids("m-5")).toEqual([p, v]);
+  });
+});
