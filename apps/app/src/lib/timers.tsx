@@ -70,7 +70,8 @@ function timerChannel() {
     name: "Timers",
     description: "When a cooking timer ends",
     importance: AndroidImportance.HIGH,
-    sound: "default",
+    // No `sound`: a HIGH channel plays the system sound, and any name here
+    // (even "default") is looked up as a bundled custom sound file.
     vibrationPattern: [0, 400, 200, 400],
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   }).catch(() => undefined);
@@ -99,7 +100,8 @@ async function schedule(t: Timer, seconds: number) {
       content: {
         title: `${t.label} is done`,
         body: t.recipeTitle ?? "Timer",
-        sound: "default",
+        // Android treats a sound name as a bundled file; true is the system sound.
+        sound: Platform.OS === "android" ? true : "default",
         interruptionLevel: "timeSensitive",
         data: { timerId: t.id, recipeId: t.recipeId },
       },
