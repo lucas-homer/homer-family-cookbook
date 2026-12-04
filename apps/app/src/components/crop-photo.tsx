@@ -72,6 +72,13 @@ function Cropper({ uri, onCancel, onDone }: { uri: string; onCancel: () => void;
   const [area, setArea] = React.useState({ width: 0, height: 0 });
   const [busy, setBusy] = React.useState<"rotate" | "save" | null>(null);
 
+  // Read through a ref: the parent passes a new function on every render (a
+  // rotation re-renders it), and loading again would reset the box.
+  const cancel = React.useRef(onCancel);
+  React.useLayoutEffect(() => {
+    cancel.current = onCancel;
+  });
+
   React.useEffect(() => {
     let live = true;
     localImage(uri)
@@ -88,12 +95,12 @@ function Cropper({ uri, onCancel, onDone }: { uri: string; onCancel: () => void;
       .catch(() => {
         if (!live) return;
         Alert.alert("Couldn't open the photo", "Check your connection and try again.");
-        onCancel();
+        cancel.current();
       });
     return () => {
       live = false;
     };
-  }, [uri, onCancel]);
+  }, [uri]);
 
   // The photo fits the area; scale turns photo pixels into points on screen.
   const scale = src && area.width ? Math.min(area.width / src.width, area.height / src.height) : 0;
