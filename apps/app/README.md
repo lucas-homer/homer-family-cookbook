@@ -1,4 +1,4 @@
-# Homer Cookbook app (iOS, iPadOS, web)
+# Homer Cookbook app (iOS, iPadOS, Android, web)
 
 Expo app for the new Homer Family Cookbook. It talks to the Worker API in the
 repo root; nothing here imports from the site or from `legacy/`.
@@ -113,6 +113,126 @@ to come from Xcode so automatic signing can make profiles: `open
 ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. Then go back to
 `pnpm ios:device`. JavaScript-only changes reload in the running app without a
 rebuild. Use pnpm for everything here, never npx, npm or yarn.
+
+## Android
+
+Local builds on the Mac, no EAS credits, same as iOS. Set up once (done on
+Lucas's Mac in Dec 2026):
+
+- JDK 17: `brew install openjdk@17`. Gradle for Expo SDK 58 needs 17; the
+  plain `openjdk` formula is too new.
+- Android SDK in `~/Library/Android/sdk`, from the command-line tools
+  (`brew install --cask android-commandlinetools`), with platform 37, build
+  tools, the emulator and the `android-37.0;google_apis_playstore;arm64-v8a`
+  system image. Android Studio is optional.
+- `sdkmanager --licenses` has to be accepted by a person, once.
+
+`e2e/emu.sh` sets `JAVA_HOME` and `ANDROID_HOME` itself, so nothing needs to
+go in `~/.zshrc`. Two emulators, made by `e2e/emu.sh setup` and found by
+name:
+
+| Emulator | AVD name | Hardware |
+| --- | --- | --- |
+| HFC Pixel | `HFC_Pixel` | Pixel 9, Android 17 (API 37) |
+| HFC Pixel Tablet | `HFC_Pixel_Tablet` | Pixel Tablet, Android 17 (API 37) |
+
+### Try it on the emulator
+
+```bash
+cd ~/dev/homer-family-cookbook
+git fetch origin
+git checkout <branch>
+git pull
+pnpm install
+pnpm dev:app
+```
+
+Then, in a second Terminal tab:
+
+```bash
+cd ~/dev/homer-family-cookbook/apps/app
+pnpm android:dev
+```
+
+`pnpm dev:app` runs the local site on 5173. `pnpm android:dev` boots both
+emulators, starts Metro on the first free port from 8091 (other checkouts may
+hold 8091) and opens the app on both. Leave both tabs running; JavaScript
+changes reload in the app. When you're done, Ctrl-C both tabs and shut the
+emulators down:
+
+```bash
+pnpm android:stop
+```
+
+The first time, and again only when the native setup changed (plugins,
+`app.json` android/plugins, identifiers), build and install the app before
+`pnpm android:dev`:
+
+```bash
+pnpm android:prebuild
+pnpm android:emu
+```
+
+Single steps, if you need them: `pnpm android:boot`, `pnpm android:metro`
+(`e2e/emu.sh metro live` for homerfamilycookbook.com) and `pnpm android:open`
+(finds the Metro that `android:metro` started). Metro forwards the
+emulators' Metro and site ports to the Mac (`adb reverse`), so the app
+reaches them on `127.0.0.1` like the iOS Simulator does.
+
+### On an Android phone
+
+Turn on Developer options and USB debugging on the phone, plug it in, then:
+
+```bash
+cd ~/dev/homer-family-cookbook/apps/app
+pnpm android:prebuild
+pnpm android:device
+```
+
+### Android differences
+
+- Glass: Android has no Liquid Glass, so `Glass` draws a blur material
+  (`expo-blur`), like older iOS.
+- Tabs: `NativeTabs` is the Material bottom navigation bar, with the `md`
+  icons from `src/app/(tabs)/_layout.tsx`.
+- Timers: no Live Activities. A timer's notification uses the "Timers"
+  channel (high importance). There's no exact alarm permission (Google Play
+  only allows it for alarm and calendar apps), so while the phone sleeps a
+  timer can go off a little late.
+- Action sheets (`ActionSheetIOS`) are alerts with the same choices.
+- App links: `android.intentFilters` in `app.json` send
+  `https://homerfamilycookbook.com/join/…` and `/recipe/…` to the app once
+  `/.well-known/assetlinks.json` (`src/routes/[.]well-known/assetlinks[.]json.ts`
+  at the repo root) lists the signing certificate's SHA-256. It's empty until
+  the app has a Play signing key, so on phones those links open in the
+  browser. On the emulators, `e2e/emu.sh links` approves them by hand, and
+  `e2e/emu.sh link pixel <url>` opens a link. `familycookbook://` links work
+  everywhere.
+
+## Google Play (internal testing)
+
+Android ships to family through Play's internal testing track: up to 100
+testers added by Google account, installed from Play through the testers link,
+no public listing and no 12-tester closed test. One-time setup, by hand:
+
+1. Play Console developer account, then create the app with package
+   `com.homerfamilycookbook.app`. Fill in what Play asks for before the first
+   release (privacy policy `https://homerfamilycookbook.com/privacy`, data
+   safety, content rating, app access with a test account).
+2. A Google Cloud service account with access to the app in Play Console, and
+   its JSON key uploaded on expo.dev (the project's Credentials > Android >
+   Google Service Account Key). Don't commit the key.
+3. The first build: run "App release" with platform `android` and submit off,
+   download the `.aab` from the EAS build page, and upload it to Internal
+   testing in Play Console (Google's API can't create an app's first release).
+   Add the testers' emails there and share the opt-in link.
+4. Play Console > App integrity: copy the app signing key's SHA-256 into
+   `fingerprints` in `src/routes/[.]well-known/assetlinks[.]json.ts` (repo
+   root) and deploy, so invite and recipe links open the app.
+
+After that, "App release" with platform `android` or `all` builds and submits
+on its own. Set the `APP_PLATFORMS` repo variable to `all` to build both when a
+release is published by hand.
 
 ## Signing and identifiers
 

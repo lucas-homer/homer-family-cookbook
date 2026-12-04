@@ -18,7 +18,8 @@ appId: ${APP_ID}
     below: "Password"
 # iOS offers to save the password after signing in. On iPhone Maestro sees
 # the sheet's "Not Now"; on iPad it can't see the sheet at all, so tap where
-# "Not Now" sits (portrait, then landscape). All are skipped when no sheet shows. Wait for Account
+# "Not Now" sits (portrait, then landscape). All are skipped when no sheet shows,
+# and the blind taps never run on Android. Wait for Account
 # first, so the blind tap can't land on the recipe list behind a slow sign-in.
 - tapOn:
     text: "Not Now"
@@ -29,6 +30,7 @@ appId: ${APP_ID}
     optional: true
 - runFlow:
     when:
+      platform: iOS
       notVisible: "Account"
     commands:
       - tapOn:
@@ -37,6 +39,7 @@ appId: ${APP_ID}
 # iPad in landscape puts "Not Now" a little lower.
 - runFlow:
     when:
+      platform: iOS
       notVisible: "Account"
     commands:
       - tapOn:
