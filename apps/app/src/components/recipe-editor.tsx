@@ -4,13 +4,12 @@ import { router } from "expo-router";
 import * as React from "react";
 import { Alert, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { RecipeMediaGallery } from "@/components/recipe-media";
-import { DeleteRecipeButton, FormHeader, PendingPhotos, RecipeForm, useTags } from "@/components/recipe-form";
+import { DeleteRecipeButton, FormHeader, RecipeForm, useTags } from "@/components/recipe-form";
+import { pendingPhoto, PendingPhotos, SavedPhotos, uploadPendingPhotos, type PendingPhoto } from "@/components/recipe-photos";
 import { useTopInset } from "@/components/screen";
 import { CheckTick, DictateIntro, DictatePill, Glass, Icon, ListeningBadge, Text, VoiceBar, VoiceToasts } from "@/components/ui";
 import { api, ApiError, type RecipeMedia } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { uploadMedia } from "@/lib/media";
 import { checkDraft, sameDraft, sectionOf, stepTimers, toInput, type Draft, type Section } from "@/lib/recipe-draft";
 import { hasRequiredTag } from "@/lib/tags";
 import { useDictateIntro, useDictation } from "@/lib/use-dictation";
@@ -40,7 +39,7 @@ export function RecipeEditor(props: Props) {
   const [draft, setDraftState] = React.useState(props.initial);
   const [section, setSection] = React.useState<Section>("Basics");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const [photos, setPhotos] = React.useState<ImagePicker.ImagePickerAsset[]>(() => props.initialPhotos ?? []);
+  const [photos, setPhotos] = React.useState<PendingPhoto[]>(() => (props.initialPhotos ?? []).map(pendingPhoto));
   const [banner, setBanner] = React.useState(props.banner);
   const setDraft = React.useCallback((update: (d: Draft) => Draft) => setDraftState(update), []);
   const insets = useSafeAreaInsets();
@@ -88,14 +87,7 @@ export function RecipeEditor(props: Props) {
       if (props.mode === "edit") return { ...(await api.updateRecipe(token, props.recipeId, input)), failedPhotos: 0 };
       const { id } = await api.createRecipe(token, input);
       // The recipe is saved; a photo that won't upload can be added later on its page.
-      let failedPhotos = 0;
-      for (const asset of photos) {
-        try {
-          await uploadMedia(token, id, asset);
-        } catch {
-          failedPhotos++;
-        }
-      }
+      const failedPhotos = await uploadPendingPhotos(token, id, photos);
       return { id, failedPhotos };
     },
     onSuccess: ({ id, failedPhotos }) => {
@@ -178,9 +170,9 @@ export function RecipeEditor(props: Props) {
         errors={shown}
         photos={
           props.mode === "new" ? (
-            <PendingPhotos assets={photos} onChange={setPhotos} />
+            <PendingPhotos photos={photos} onChange={setPhotos} />
           ) : (
-            <RecipeMediaGallery recipeId={props.recipeId} title={props.title} media={props.media} canEdit />
+            <SavedPhotos recipeId={props.recipeId} title={props.title} media={props.media} />
           )
         }
         footer={props.mode === "edit" ? <DeleteRecipeButton onPress={confirmDelete} busy={remove.isPending} /> : null}

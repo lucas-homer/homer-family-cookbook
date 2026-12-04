@@ -1,5 +1,7 @@
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 import { API_URL, ApiError, type RecipeMedia } from "./api";
 
 // Adding a photo or video to a recipe: pick or shoot it, then send the file
@@ -60,10 +62,20 @@ export async function shrinkPhoto(asset: ImagePicker.ImagePickerAsset): Promise<
 const t0 = { at: 0 };
 const step = (what: string, extra?: object) => console.log(`upload ${Date.now() - t0.at}ms ${what}`, extra ? JSON.stringify(extra) : "");
 
-export async function uploadMedia(token: string, recipeId: string, picked: ImagePicker.ImagePickerAsset): Promise<RecipeMedia> {
+export function uploadMedia(token: string, recipeId: string, picked: ImagePicker.ImagePickerAsset): Promise<RecipeMedia> {
+  return sendMedia(token, `recipes/${encodeURIComponent(recipeId)}/media`, "POST", picked);
+}
+
+/** A cropped photo in place of a saved one. Returns the new media (it has a new id). */
+export function replaceMedia(token: string, recipeId: string, mediaId: string, cropped: ImagePicker.ImagePickerAsset): Promise<RecipeMedia> {
+  // cropPhoto already sized and saved it; don't compress it twice.
+  return sendMedia(token, `recipes/${encodeURIComponent(recipeId)}/media/${encodeURIComponent(mediaId)}`, "PUT", cropped, false);
+}
+
+async function sendMedia(token: string, path: string, method: "POST" | "PUT", picked: ImagePicker.ImagePickerAsset, shrink = true): Promise<RecipeMedia> {
   t0.at = Date.now();
   step("picked", { type: picked.type, mimeType: picked.mimeType, width: picked.width, height: picked.height, fileSize: picked.fileSize, uri: picked.uri.slice(-40) });
-  const asset = await shrinkPhoto(picked);
+  const asset = shrink ? await shrinkPhoto(picked) : picked;
   step("shrunk", { width: asset.width, height: asset.height, uri: asset.uri.slice(-40) });
   const video = asset.type === "video";
   const max = video ? MAX_VIDEO_BYTES : MAX_PHOTO_BYTES;
@@ -73,7 +85,7 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
   const q = new URLSearchParams();
   if (asset.width) q.set("width", String(Math.round(asset.width)));
   if (asset.height) q.set("height", String(Math.round(asset.height)));
-  const url = `${API_URL}/api/v1/recipes/${encodeURIComponent(recipeId)}/media?${q}`;
+  const url = `${API_URL}/api/v1/${path}?${q}`;
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": typeFor(asset), Accept: "application/json" };
 
   let status: number;
@@ -84,7 +96,7 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
     // legacy uploadAsync crashed the app on iOS (a Swift isolation trap in
     // its background session), before the request ever left the phone.
     const blob = await (await fetch(asset.uri)).blob();
-    const res = await fetch(url, { method: "POST", headers, body: blob });
+    const res = await fetch(url, { method, headers, body: blob });
     status = res.status;
     text = await res.text();
     step("sent", { status });
@@ -99,7 +111,7 @@ export async function uploadMedia(token: string, recipeId: string, picked: Image
       return {};
     }
   })();
-  if (status !== 201 || !data.media) {
+  if (status !== (method === "POST" ? 201 : 200) || !data.media) {
     const fieldErrors = data.fieldErrors ?? {};
     const message = fieldErrors.file ?? fieldErrors.contentType ?? fieldErrors.form ?? (status === 413 ? "That file is too big." : "Couldn't upload. Try again.");
     throw new ApiError(status, data.error ?? "ServerError", { form: message });
@@ -127,4 +139,36 @@ export async function photoForReading(asset: ImagePicker.ImagePickerAsset): Prom
     // The same smaller photo is what gets kept with the recipe, if the cook wants it.
     asset: { ...asset, uri: saved.uri, width: saved.width, height: saved.height, mimeType: "image/jpeg", fileSize: undefined, type: "image" },
   };
+}
+
+export type CropRect = { originX: number; originY: number; width: number; height: number };
+
+/**
+ * A file the image tools can open. Saved photos are on the server; the native
+ * image tools want a local file, so download it to the cache first.
+ */
+export async function localImage(uri: string): Promise<string> {
+  if (Platform.OS === "web" || !/^https?:/.test(uri)) return uri;
+  const dir = new Directory(Paths.cache, "crop");
+  if (!dir.exists) dir.create({ intermediates: true });
+  const file = await File.downloadFileAsync(uri, new File(dir, `${Date.now()}.img`), { idempotent: true });
+  return file.uri;
+}
+
+/** Turns a photo a quarter turn clockwise. */
+export async function rotatePhoto(uri: string): Promise<{ uri: string; width: number; height: number }> {
+  const image = await ImageManipulator.manipulate(uri).rotate(90).renderAsync();
+  const saved = await image.saveAsync({ compress: 0.92, format: SaveFormat.JPEG });
+  return { uri: saved.uri, width: saved.width, height: saved.height };
+}
+
+/** Cuts the photo to rect (in the photo's pixels), sized and saved like an upload. */
+export async function cropPhoto(uri: string, rect: CropRect): Promise<ImagePicker.ImagePickerAsset> {
+  const r = { originX: Math.round(rect.originX), originY: Math.round(rect.originY), width: Math.round(rect.width), height: Math.round(rect.height) };
+  const context = ImageManipulator.manipulate(uri).crop(r);
+  const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(r.width, r.height));
+  if (scale < 1) context.resize(r.width >= r.height ? { width: Math.round(r.width * scale) } : { height: Math.round(r.height * scale) });
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+  return { uri: saved.uri, width: saved.width, height: saved.height, mimeType: "image/jpeg", type: "image", fileSize: undefined } as ImagePicker.ImagePickerAsset;
 }
