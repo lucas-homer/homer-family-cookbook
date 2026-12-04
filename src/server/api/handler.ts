@@ -22,7 +22,7 @@ import { importFromLink, importFromPhotos, NoRecipe } from "../recipes/import";
 import { AiFailed, askWorkersAi } from "../ai";
 import { adminRoutes } from "./admin-routes";
 import { type ApiRoute, bearerToken, json, optionalUser, readJson, requireUser, siteUrlFor } from "./http";
-import { deleteRecipeMedia, listRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
+import { deleteRecipeMedia, listRecipeMedia, reorderRecipeMedia, replaceRecipeMedia, serveRecipeMedia, uploadRecipeMedia } from "../media";
 
 // JSON API for the app, served at /api/v1/*. It reuses the same Effect
 // modules as the website.
@@ -336,6 +336,40 @@ const routes: ReadonlyArray<ApiRoute> = [
       }),
   },
   {
+    // The new order of every photo and video: { ids: [...] }.
+    method: "PUT",
+    pattern: /^recipes\/([^/]+)\/media\/order$/,
+    run: (request, _url, [recipeId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const body = yield* readJson(request);
+        return json({ media: yield* reorderRecipeMedia(user, { ...body, recipeId }) });
+      }),
+  },
+  {
+    // A cropped photo in place of this one. Body as for POST; returns the new media (new id).
+    method: "PUT",
+    pattern: /^recipes\/([^/]+)\/media\/([^/]+)$/,
+    run: (request, url, [recipeId, mediaId]) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const dimension = (name: string) => {
+          const value = url.searchParams.get(name);
+          return value === null || value === "" ? null : Number(value);
+        };
+        const media = yield* replaceRecipeMedia(user, {
+          recipeId: recipeId ?? "",
+          mediaId: mediaId ?? "",
+          contentType: (request.headers.get("Content-Type") ?? "").split(";")[0]!.trim().toLowerCase(),
+          contentLength: Number(request.headers.get("Content-Length") ?? "0"),
+          width: dimension("width"),
+          height: dimension("height"),
+          body: request.body,
+        });
+        return json({ media });
+      }),
+  },
+  {
     method: "DELETE",
     pattern: /^recipes\/([^/]+)\/media\/([^/]+)$/,
     run: (request, _url, [recipeId, mediaId]) =>
@@ -345,6 +379,7 @@ const routes: ReadonlyArray<ApiRoute> = [
       }),
   },
   { method: "GET", pattern: /^media\/([^/]+)$/, run: (request, _url, [mediaId]) => serveRecipeMedia(request, mediaId ?? "") },
+  { method: "GET", pattern: /^media\/([^/]+)\/original$/, run: (request, _url, [mediaId]) => serveRecipeMedia(request, mediaId ?? "", true) },
   { method: "GET", pattern: /^tags$/, run: () => Effect.map(readCategories, (tags) => json({ tags })) },
   {
     method: "GET",

@@ -140,13 +140,13 @@ export const deleteRecipe = (user: SessionUser, input: unknown) =>
   Effect.gen(function* () {
     const { recipeId } = yield* decodeInput(RecipeIdInput)(input);
     const sql = yield* D1Client.D1Client;
-    const media = yield* sql<{ id: string }>`SELECT id FROM recipe_media WHERE recipe_id = ${recipeId}`;
+    const media = yield* sql<{ id: string; originalId: string | null }>`SELECT id, original_id FROM recipe_media WHERE recipe_id = ${recipeId}`;
     // Ingredients, categories, notes, favorites, reads and media rows cascade.
     const rows = yield* sql<{ id: string }>`
       DELETE FROM recipes WHERE id = ${recipeId} AND (user_id = ${user.id} OR ${adminFlag(user)} = 1)
       RETURNING id`;
     if (rows.length === 0) return yield* failNoAccess("Recipe", recipeId);
-    yield* deleteRecipeMediaFiles(recipeId, media.map((m) => m.id));
+    yield* deleteRecipeMediaFiles(recipeId, media.flatMap((m) => (m.originalId ? [m.id, m.originalId] : [m.id])));
     return { id: recipeId };
   });
 

@@ -1,3 +1,4 @@
+import { D1Client } from "@effect/sql-d1";
 import { env } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
@@ -7,7 +8,12 @@ import { adminFlag, decodeInput, Id, isAdmin } from "./input";
 
 // Photos and videos on a recipe. The bytes live in the MEDIA R2 bucket and a
 // recipe_media row makes them visible. Reading is public like the recipe;
-// adding and removing checks that the caller owns the recipe (or is an admin).
+// adding, cropping, reordering and removing checks that the caller owns the
+// recipe (or is an admin).
+//
+// Cropping uploads the cropped photo as a new file with a new id, which takes
+// the old one's place in one batch. The first uncropped photo is kept in R2
+// (recipe_media.original_id) so every later crop starts from the whole photo.
 //
 // Upload order: the file goes to R2 first, then the row. If the row insert
 // fails the object is removed again; if that fails too, an object nobody
@@ -140,6 +146,30 @@ const exactStream = (head: Uint8Array, reader: ReadableStreamDefaultReader<Uint8
   return { readable, pump };
 };
 
+// Checks the file's first bytes, then streams it to R2 under a new id.
+const storeFile = (recipeId: string, contentType: string, contentLength: number, body: ReadableStream<Uint8Array> | null) =>
+  Effect.gen(function* () {
+    const type = TYPES[contentType]!;
+    if (!body) return yield* Effect.fail(fileError("The upload was empty"));
+    const { head, reader } = yield* Effect.promise(() => readHead(body));
+    if (head.byteLength < Math.min(HEAD_BYTES, contentLength) || !type.matches(head)) {
+      yield* Effect.promise(() => reader.cancel().catch(() => {}));
+      return yield* Effect.fail(fileError("That file doesn't look like a photo or video we can use"));
+    }
+    const id = crypto.randomUUID();
+    const key = objectKey(recipeId, id);
+    const { readable, pump } = exactStream(head, reader, contentLength);
+    yield* Effect.tryPromise({
+      try: async () => {
+        const put = bucket().put(key, readable, { httpMetadata: { contentType } });
+        await Promise.all([put, pump]);
+        if (!(await put)) throw new Error("R2 put returned null");
+      },
+      catch: () => fileError("The upload didn't finish. Try again."),
+    });
+    return { id, key };
+  });
+
 export const uploadRecipeMedia = (user: SessionUser, request: UploadRequest) =>
   Effect.gen(function* () {
     const input = yield* decodeInput(UploadInput)(request);
@@ -159,24 +189,7 @@ export const uploadRecipeMedia = (user: SessionUser, request: UploadRequest) =>
       return yield* Effect.fail(fileError(`A recipe can have up to ${MAX_MEDIA_PER_RECIPE} photos and videos`));
     }
 
-    if (!request.body) return yield* Effect.fail(fileError("The upload was empty"));
-    const { head, reader } = yield* Effect.promise(() => readHead(request.body!));
-    if (head.byteLength < Math.min(HEAD_BYTES, input.contentLength) || !type.matches(head)) {
-      yield* Effect.promise(() => reader.cancel().catch(() => {}));
-      return yield* Effect.fail(fileError("That file doesn't look like a photo or video we can use"));
-    }
-
-    const id = crypto.randomUUID();
-    const key = objectKey(input.recipeId, id);
-    const { readable, pump } = exactStream(head, reader, input.contentLength);
-    yield* Effect.tryPromise({
-      try: async () => {
-        const put = bucket().put(key, readable, { httpMetadata: { contentType: input.contentType } });
-        await Promise.all([put, pump]);
-        if (!(await put)) throw new Error("R2 put returned null");
-      },
-      catch: () => fileError("The upload didn't finish. Try again."),
-    });
+    const { id, key } = yield* storeFile(input.recipeId, input.contentType, input.contentLength, request.body);
 
     yield* sql`
       INSERT INTO recipe_media (id, recipe_id, user_id, kind, content_type, bytes, width, height, position)
@@ -202,19 +215,87 @@ export const deleteRecipeMedia = (user: SessionUser, input: unknown) =>
   Effect.gen(function* () {
     const { recipeId, mediaId } = yield* decodeInput(DeleteInput)(input);
     const sql = yield* SqlClient;
-    const rows = yield* sql<{ id: string }>`
+    const rows = yield* sql<{ id: string; originalId: string | null }>`
       DELETE FROM recipe_media
       WHERE id = ${mediaId} AND recipe_id = ${recipeId}
         AND EXISTS (SELECT 1 FROM recipes WHERE id = ${recipeId} AND (user_id = ${user.id} OR ${adminFlag(user)} = 1))
-      RETURNING id`;
+      RETURNING id, original_id`;
     if (rows.length === 0) {
       const found = yield* sql`SELECT 1 AS found FROM recipe_media WHERE id = ${mediaId} AND recipe_id = ${recipeId}`;
       return yield* found.length
         ? Effect.fail(new Forbidden({ reason: "You can only change your own recipes" }))
         : Effect.fail(new NotFound({ entity: "Media", id: mediaId }));
     }
-    yield* Effect.promise(() => bucket().delete(objectKey(recipeId, mediaId)).catch(() => {}));
+    const keys = [mediaId, rows[0]!.originalId].filter((id): id is string => !!id).map((id) => objectKey(recipeId, id));
+    yield* Effect.promise(() => bucket().delete(keys).catch(() => {}));
     return { id: mediaId };
+  });
+
+const ReplaceInput = Schema.Struct({
+  recipeId: Id,
+  mediaId: Id,
+  contentType: Schema.Literals(["image/jpeg", "image/png", "image/webp"]).annotate({ message: "A cropped photo must be a JPEG, PNG or WebP" }),
+  contentLength: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
+  width: Dimension,
+  height: Dimension,
+});
+
+/**
+ * PUT /recipes/:id/media/:mediaId: a cropped version of a photo. It gets a new
+ * id and takes the old one's place; the uncropped original is kept.
+ */
+export const replaceRecipeMedia = (user: SessionUser, request: UploadRequest & { readonly mediaId: string }) =>
+  Effect.gen(function* () {
+    const input = yield* decodeInput(ReplaceInput)(request);
+    if (input.contentLength > MAX_PHOTO_BYTES) return yield* Effect.fail(fileError("Photos can be up to 20 MB"));
+    yield* checkCanEdit(user, input.recipeId);
+    const sql = yield* D1Client.D1Client;
+    const rows = yield* sql<{ kind: MediaKind; contentType: string; originalId: string | null; originalContentType: string | null }>`
+      SELECT kind, content_type, original_id, original_content_type FROM recipe_media
+      WHERE id = ${input.mediaId} AND recipe_id = ${input.recipeId}`;
+    const old = rows[0];
+    if (!old) return yield* Effect.fail(new NotFound({ entity: "Media", id: input.mediaId }));
+    if (old.kind !== "photo") return yield* Effect.fail(fileError("Only photos can be cropped"));
+
+    const { id, key } = yield* storeFile(input.recipeId, input.contentType, input.contentLength, request.body);
+    const originalId = old.originalId ?? input.mediaId;
+    const originalType = old.originalId ? old.originalContentType : old.contentType;
+    // One batch: the new row takes the old one's place, or nothing changes.
+    yield* sql
+      .batch([
+        sql`INSERT INTO recipe_media (id, recipe_id, user_id, kind, content_type, bytes, width, height, position, original_id, original_content_type)
+          SELECT ${id}, recipe_id, ${user.id}, 'photo', ${input.contentType}, ${input.contentLength}, ${input.width ?? null}, ${input.height ?? null},
+            position, ${originalId}, ${originalType}
+          FROM recipe_media WHERE id = ${input.mediaId}`,
+        sql`DELETE FROM recipe_media WHERE id = ${input.mediaId}`,
+      ])
+      .pipe(Effect.tapError(() => Effect.promise(() => bucket().delete(key).catch(() => {}))));
+    // A photo that was already a crop isn't needed any more; the original stays.
+    if (old.originalId) yield* Effect.promise(() => bucket().delete(objectKey(input.recipeId, input.mediaId)).catch(() => {}));
+
+    const media: RecipeMedia = { id, kind: "photo", contentType: input.contentType, width: input.width ?? null, height: input.height ?? null };
+    return media;
+  });
+
+const OrderInput = Schema.Struct({
+  recipeId: Id,
+  ids: Schema.Array(Id).check(Schema.isMaxLength(MAX_MEDIA_PER_RECIPE)),
+});
+
+/** PUT /recipes/:id/media/order { ids }: every photo and video of the recipe, in the new order. */
+export const reorderRecipeMedia = (user: SessionUser, input: unknown) =>
+  Effect.gen(function* () {
+    const { recipeId, ids } = yield* decodeInput(OrderInput)(input);
+    yield* checkCanEdit(user, recipeId);
+    const sql = yield* D1Client.D1Client;
+    const current = yield* sql<{ id: string }>`SELECT id FROM recipe_media WHERE recipe_id = ${recipeId}`;
+    const known = new Set(current.map((m) => m.id));
+    if (ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every((id) => known.has(id))) {
+      return yield* Effect.fail(new InvalidInput({ fieldErrors: { ids: "The photos changed. Reload and try again." } }));
+    }
+    // One batch, all or nothing.
+    if (ids.length) yield* sql.batch(ids.map((id, i) => sql`UPDATE recipe_media SET position = ${i} WHERE id = ${id} AND recipe_id = ${recipeId}`));
+    return yield* listRecipeMedia(recipeId);
   });
 
 /** After a recipe is deleted (its rows cascade), remove its files. Best effort. */
@@ -225,14 +306,20 @@ export const deleteRecipeMediaFiles = (recipeId: string, mediaIds: ReadonlyArray
 
 // GET /api/v1/media/:id. Public, cacheable forever (a media id never points
 // at different bytes), with Range support so videos can seek.
-export const serveRecipeMedia = (request: Request, mediaId: string) =>
+// GET /api/v1/media/:id/original is the photo before any crop (the same file
+// when it was never cropped), for the crop screen.
+export const serveRecipeMedia = (request: Request, mediaId: string, original = false) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient;
-    const rows = yield* sql<{ recipeId: string; contentType: string }>`
-      SELECT recipe_id, content_type FROM recipe_media WHERE id = ${mediaId}`;
-    const row = rows[0];
-    if (!row) return yield* Effect.fail(new NotFound({ entity: "Media", id: mediaId }));
-    const key = objectKey(row.recipeId, mediaId);
+    const rows = yield* sql<{ recipeId: string; contentType: string; originalId: string | null; originalContentType: string | null }>`
+      SELECT recipe_id, content_type, original_id, original_content_type FROM recipe_media WHERE id = ${mediaId}`;
+    const found = rows[0];
+    if (!found) return yield* Effect.fail(new NotFound({ entity: "Media", id: mediaId }));
+    const row =
+      original && found.originalId
+        ? { recipeId: found.recipeId, contentType: found.originalContentType ?? found.contentType }
+        : found;
+    const key = objectKey(row.recipeId, original && found.originalId ? found.originalId : mediaId);
     const object = yield* Effect.promise(() => bucket().get(key, { range: request.headers, onlyIf: request.headers }));
     if (!object) return yield* Effect.fail(new NotFound({ entity: "Media", id: mediaId }));
 

@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import type * as ImagePicker from "expo-image-picker";
 import * as React from "react";
-import { ActionSheetIOS, Alert, Animated, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Animated, Modal, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { durationLabel, MAX_TIMERS_PER_STEP, MAX_TIMER_SECONDS, MIN_TIMER_SECONDS } from "@shared/recipe-steps";
+import { PhotoDragScrollLock } from "@/components/photo-grid";
 import { StickyFooterCard, StickyScope, useStickyFooterScope } from "@/components/sticky-footer";
-import { AddPhoto, AddRow, autoGrowProps, Icon, Photo, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField, useAutoGrow } from "@/components/ui";
+import { AddRow, autoGrowProps, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField, useAutoGrow } from "@/components/ui";
 import { api, toTag } from "@/lib/api";
-import { pickMedia, type Source } from "@/lib/media";
 import {
   newIngredient,
   newStep,
@@ -62,6 +61,8 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
   // Add ingredient / Add step stay in reach above the Dictate pill when a list runs past the screen.
   const { scope, scrollProps, setContent, reset } = useStickyFooterScope(insets.bottom + bottomInset + 8);
   React.useEffect(() => reset(), [section, wide, reset]);
+  // Off while a photo is dragged to a new place, so the page holds still.
+  const [scrollLocked, setScrollLocked] = React.useState(false);
 
   const parts: Record<Section, React.ReactNode> = {
     Basics: <BasicsSection draft={draft} setDraft={setDraft} errors={errors} photos={photos} fresh={fresh} />,
@@ -71,23 +72,32 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
 
   if (wide) {
     return (
-      <StickyScope.Provider value={scope}>
-      <Animated.ScrollView {...scrollProps} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: bottom }}>
-        <View ref={setContent} collapsable={false} style={{ paddingTop: 8 }}>
-        <View className="flex-row items-start gap-5">
-          {SECTIONS.map((s) => (
-            <View key={s} className="min-w-0 flex-1 gap-3">
-              <Text variant="title2" className={cn(tabError(s) && "text-destructive")}>
-                {s}
-              </Text>
-              {parts[s]}
+      <PhotoDragScrollLock.Provider value={setScrollLocked}>
+        <StickyScope.Provider value={scope}>
+          <Animated.ScrollView
+            {...scrollProps}
+            scrollEnabled={!scrollLocked}
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: bottom }}
+          >
+            <View ref={setContent} collapsable={false} style={{ paddingTop: 8 }}>
+              <View className="flex-row items-start gap-5">
+                {SECTIONS.map((s) => (
+                  <View key={s} className="min-w-0 flex-1 gap-3">
+                    <Text variant="title2" className={cn(tabError(s) && "text-destructive")}>
+                      {s}
+                    </Text>
+                    {parts[s]}
+                  </View>
+                ))}
+              </View>
+              {footer ? <View className="mt-8 items-center">{footer}</View> : null}
             </View>
-          ))}
-        </View>
-        {footer ? <View className="mt-8 items-center">{footer}</View> : null}
-        </View>
-      </Animated.ScrollView>
-      </StickyScope.Provider>
+          </Animated.ScrollView>
+        </StickyScope.Provider>
+      </PhotoDragScrollLock.Provider>
     );
   }
 
@@ -101,21 +111,24 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
           </Text>
         ) : null}
       </View>
-      <StickyScope.Provider value={scope}>
-        <Animated.ScrollView
-          key={section}
-          {...scrollProps}
-          automaticallyAdjustKeyboardInsets
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
-        >
-          <View ref={setContent} collapsable={false}>
-            {parts[section]}
-            {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
-          </View>
-        </Animated.ScrollView>
-      </StickyScope.Provider>
+      <PhotoDragScrollLock.Provider value={setScrollLocked}>
+        <StickyScope.Provider value={scope}>
+          <Animated.ScrollView
+            key={section}
+            {...scrollProps}
+            scrollEnabled={!scrollLocked}
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
+          >
+            <View ref={setContent} collapsable={false}>
+              {parts[section]}
+              {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
+            </View>
+          </Animated.ScrollView>
+        </StickyScope.Provider>
+      </PhotoDragScrollLock.Provider>
     </View>
   );
 }
@@ -202,57 +215,6 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
         </SheetSurface>
       </View>
     </Modal>
-  );
-}
-
-// ---------- Photos (new recipes) ----------
-
-/**
- * Photos picked before the recipe exists. They upload after it's saved.
- * (Editing a recipe uses the recipe page's gallery, which uploads at once.)
- */
-export function PendingPhotos({ assets, onChange }: { assets: ImagePicker.ImagePickerAsset[]; onChange: (a: ImagePicker.ImagePickerAsset[]) => void }) {
-  const add = async (source: Source) => {
-    try {
-      const asset = await pickMedia(source);
-      if (asset) onChange([...assets, asset]);
-    } catch (e) {
-      Alert.alert("Couldn't add that", e instanceof Error ? e.message : "Something went wrong. Try again.");
-    }
-  };
-  const choose = () => {
-    if (Platform.OS !== "ios") return void add("library");
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options: ["Take Photo or Video", "Choose from Library", "Cancel"], cancelButtonIndex: 2 },
-      (i) => (i === 0 ? void add("camera") : i === 1 ? void add("library") : undefined),
-    );
-  };
-  if (!assets.length) return <AddPhoto onPress={choose} note="Photos upload when you save" />;
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} className="-mx-4 px-4">
-      {assets.map((a, i) => (
-        <View key={a.uri}>
-          <Photo source={{ uri: a.uri }} alt={`Photo ${i + 1}`} width={120} height={96} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove photo ${i + 1}`}
-            hitSlop={8}
-            onPress={() => onChange(assets.filter((x) => x !== a))}
-            className="absolute right-1.5 top-1.5 h-7 w-7 items-center justify-center rounded-full bg-black/55"
-          >
-            <Icon name="x" size={14} strokeWidth={2.6} color="#ffffff" />
-          </Pressable>
-        </View>
-      ))}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add another photo"
-        onPress={choose}
-        className="h-24 w-24 items-center justify-center rounded-card border-2 border-dashed border-border/20 active:opacity-70"
-      >
-        <Icon name="plus" size={22} color="mutedForeground" />
-      </Pressable>
-    </ScrollView>
   );
 }
 
