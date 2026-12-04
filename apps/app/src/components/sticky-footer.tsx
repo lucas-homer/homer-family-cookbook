@@ -17,6 +17,8 @@ type Scope = {
   content: React.ComponentRef<typeof View> | null;
   /** Off while the keyboard is up, so the row never covers the field being typed in. */
   on: boolean;
+  /** Push the last known scroll offset again, so a newly attached transform starts from it. */
+  refresh: () => void;
 };
 
 const StickyScope = React.createContext<Scope | null>(null);
@@ -73,7 +75,11 @@ export function useStickyFooterScope(floor: number) {
     scrollY.setValue(0);
   }, [scrollY]);
   const onLayout = React.useCallback((e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.height), []);
-  const scope = React.useMemo<Scope>(() => ({ scrollY, viewport, floor, content, on: !keyboard && viewport > 0 }), [scrollY, viewport, floor, content, keyboard]);
+  const refresh = React.useCallback(() => scrollY.setValue(lastY.current), [scrollY]);
+  const scope = React.useMemo<Scope>(
+    () => ({ scrollY, viewport, floor, content, on: !keyboard && viewport > 0, refresh }),
+    [scrollY, viewport, floor, content, keyboard, refresh],
+  );
 
   return { scope, setContent, setFrame, scrollProps: { onScroll, onLayout, scrollEventThrottle: 16 }, reset };
 }
@@ -101,10 +107,15 @@ export function StickyFooterCard({ children, footer, className }: { children: Re
   }, [measure, on]);
 
   const motion = React.useMemo(() => {
-    if (!scope?.on || !box || !footerHeight) return null;
+    if (!scope) return null;
+    // Resting (keyboard up, or the card fits): still an animated node that is 0,
+    // because swapping a natively driven transform for a plain 0 can leave the
+    // row where it last was.
+    const rest = { translateY: scope.scrollY.interpolate({ inputRange: [0, 1], outputRange: [0, 0] }), lifted: scope.scrollY.interpolate({ inputRange: [0, 1], outputRange: [0, 0] }) };
+    if (!scope.on || !box || !footerHeight) return rest;
     // How far the footer may rise: up to the top of the card, never above it.
     const rise = box.bottom - box.top - footerHeight;
-    if (rise < 1) return null;
+    if (rise < 1) return rest;
     // Scroll position at which the card's bottom meets the visible bottom.
     const settled = box.bottom - (scope.viewport - scope.floor);
     return {
@@ -112,6 +123,12 @@ export function StickyFooterCard({ children, footer, className }: { children: Re
       lifted: scope.scrollY.interpolate({ inputRange: [settled - 6, settled], outputRange: [1, 0], extrapolate: "clamp" }),
     };
   }, [scope, box, footerHeight]);
+  // A new transform (after rotating, opening a filled form, rows growing) only
+  // takes effect on the next scroll event, so send the current offset now.
+  const refresh = scope?.refresh;
+  React.useEffect(() => {
+    refresh?.();
+  }, [motion, refresh]);
 
   return (
     <View ref={card} collapsable={false} onLayout={measure} className={className}>
