@@ -3,6 +3,7 @@ import * as React from "react";
 import { Modal, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { durationLabel, MAX_TIMERS_PER_STEP, MAX_TIMER_SECONDS, MIN_TIMER_SECONDS } from "@shared/recipe-steps";
+import { PhotoDragScrollLock } from "@/components/photo-grid";
 import { AddRow, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField } from "@/components/ui";
 import { api, toTag } from "@/lib/api";
 import {
@@ -56,6 +57,8 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
   const wide = width >= WIDE_FORM_MIN_WIDTH;
   const tabError = (s: Section) => Object.keys(errors).some((k) => sectionFor(k) === s);
   const bottom = insets.bottom + 40 + bottomInset;
+  // Off while a photo is dragged to a new place, so the page holds still.
+  const [scrollLocked, setScrollLocked] = React.useState(false);
 
   const parts: Record<Section, React.ReactNode> = {
     Basics: <BasicsSection draft={draft} setDraft={setDraft} errors={errors} photos={photos} fresh={fresh} />,
@@ -65,19 +68,26 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
 
   if (wide) {
     return (
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: bottom }}>
-        <View className="flex-row items-start gap-5">
-          {SECTIONS.map((s) => (
-            <View key={s} className="min-w-0 flex-1 gap-3">
-              <Text variant="title2" className={cn(tabError(s) && "text-destructive")}>
-                {s}
-              </Text>
-              {parts[s]}
-            </View>
-          ))}
-        </View>
-        {footer ? <View className="mt-8 items-center">{footer}</View> : null}
-      </ScrollView>
+      <PhotoDragScrollLock.Provider value={setScrollLocked}>
+        <ScrollView
+          scrollEnabled={!scrollLocked}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: bottom }}
+        >
+          <View className="flex-row items-start gap-5">
+            {SECTIONS.map((s) => (
+              <View key={s} className="min-w-0 flex-1 gap-3">
+                <Text variant="title2" className={cn(tabError(s) && "text-destructive")}>
+                  {s}
+                </Text>
+                {parts[s]}
+              </View>
+            ))}
+          </View>
+          {footer ? <View className="mt-8 items-center">{footer}</View> : null}
+        </ScrollView>
+      </PhotoDragScrollLock.Provider>
     );
   }
 
@@ -91,15 +101,18 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
           </Text>
         ) : null}
       </View>
-      <ScrollView
-        key={section}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
-      >
-        {parts[section]}
-        {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
-      </ScrollView>
+      <PhotoDragScrollLock.Provider value={setScrollLocked}>
+        <ScrollView
+          key={section}
+          scrollEnabled={!scrollLocked}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
+        >
+          {parts[section]}
+          {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
+        </ScrollView>
+      </PhotoDragScrollLock.Provider>
     </View>
   );
 }

@@ -41,6 +41,10 @@ type Props = {
   max?: number;
 };
 
+/** The scrolling screen around a grid: told when a drag starts and ends, so the
+ *  page doesn't scroll away under the finger (see RecipeForm). */
+export const PhotoDragScrollLock = React.createContext<(dragging: boolean) => void>(() => {});
+
 const GAP = 10;
 const HOLD_MS = 280;
 const SLOP = 8;
@@ -58,6 +62,7 @@ const animateNext = () => {
 
 export function PhotoGrid({ items, onTap, onRemove, onReorder, onAdd, adding, max = 12 }: Props) {
   const [width, setWidth] = React.useState(0);
+  const lockScroll = React.useContext(PhotoDragScrollLock);
   // While dragging, the grid shows this order (the dragged one as an empty
   // slot) and a lifted copy follows the finger. The order goes to onReorder on release.
   const orderRef = React.useRef<string[] | null>(null);
@@ -91,6 +96,7 @@ export function PhotoGrid({ items, onTap, onRemove, onReorder, onAdd, adding, ma
     orderRef.current = items.map((i) => i.key);
     setOrder(orderRef.current);
     setDragging(item.key);
+    lockScroll(true);
     drag.setValue(slot(startIndex));
     Animated.spring(lift, { toValue: 1, useNativeDriver: false, speed: 30 }).start();
   };
@@ -111,6 +117,7 @@ export function PhotoGrid({ items, onTap, onRemove, onReorder, onAdd, adding, ma
     setOrder(orderRef.current);
   };
   const endDrag = (item: GridItem) => {
+    lockScroll(false);
     const o = orderRef.current;
     const at = o ? o.indexOf(item.key) : 0;
     Animated.parallel([
@@ -327,23 +334,25 @@ function Thumb(props: ThumbProps) {
       onAccessibilityAction={onAction}
       {...responder.panHandlers}
     >
+      {/* Stays mounted while dragging, only hidden: the finger's touch began on
+          one of these views, and iOS stops sending its moves and release if
+          that view goes away, which left the photo stuck lifted. */}
+      <View style={{ width: "100%", height: "100%", opacity: dragging ? 0 : 1 }} pointerEvents={dragging ? "none" : "auto"}>
+        <Face item={item} cover={cover} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${name.toLowerCase()} ${index + 1}`}
+          hitSlop={8}
+          onPress={props.onRemove}
+          className="absolute right-1.5 top-1.5 h-7 w-7 items-center justify-center rounded-full bg-black/55"
+        >
+          <Icon name="x" size={14} strokeWidth={2.6} color="#ffffff" />
+        </Pressable>
+      </View>
       {dragging ? (
         // Where it will land.
-        <View className="h-full w-full rounded-card border-2 border-dashed border-primary/50 bg-primary/5" />
-      ) : (
-        <>
-          <Face item={item} cover={cover} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${name.toLowerCase()} ${index + 1}`}
-            hitSlop={8}
-            onPress={props.onRemove}
-            className="absolute right-1.5 top-1.5 h-7 w-7 items-center justify-center rounded-full bg-black/55"
-          >
-            <Icon name="x" size={14} strokeWidth={2.6} color="#ffffff" />
-          </Pressable>
-        </>
-      )}
+        <View pointerEvents="none" className="absolute inset-0 rounded-card border-2 border-dashed border-primary/50 bg-primary/5" />
+      ) : null}
     </View>
   );
 }
