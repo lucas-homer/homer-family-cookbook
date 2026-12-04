@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "@/lib/utils";
 import { shadow } from "@/theme";
 import { Glass } from "./glass";
@@ -44,9 +45,16 @@ export function SheetSurface({
   children?: React.ReactNode;
   className?: string;
 }) {
+  // On Android a modal route covers the whole screen, status bar included, so a
+  // full-height sheet starts below the status bar, with no grabber or rounded top.
+  const { top } = useSafeAreaInsets();
+  const fullScreen = Platform.OS === "android" && fill;
   return (
-    <View className={cn("overflow-hidden rounded-t-sheet bg-grouped", fill && "flex-1", className)} style={{ boxShadow: shadow.sheet }}>
-      <View className="mx-auto mt-2 h-[5px] w-[38px] rounded-full bg-border/20" />
+    <View
+      className={cn("overflow-hidden bg-grouped", !fullScreen && "rounded-t-sheet", fill && "flex-1", className)}
+      style={fullScreen ? { paddingTop: top } : { boxShadow: shadow.sheet }}
+    >
+      {fullScreen ? null : <View className="mx-auto mt-2 h-[5px] w-[38px] rounded-full bg-border/20" />}
       <View className="min-h-[44px] flex-row items-center justify-between px-4 pt-2">
         {cancel ? <TextAction label={cancel.label} onPress={cancel.onPress} tone="foreground" /> : <View className="w-[60px]" />}
         {title ? <Text variant="headline">{title}</Text> : null}

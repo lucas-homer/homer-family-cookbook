@@ -35,7 +35,30 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.homerfamilycookbook.app",
       "permissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "homerfamilycookbook.com",
+              "pathPrefix": "/join/"
+            },
+            {
+              "scheme": "https",
+              "host": "homerfamilycookbook.com",
+              "pathPrefix": "/recipe/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {

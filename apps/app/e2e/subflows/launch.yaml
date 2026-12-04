@@ -3,11 +3,28 @@ appId: ${APP_ID}
 ---
 # The dev client's floating tools button sits on top of the header's right
 # button (Library's "Add a recipe"); this launch argument turns it off.
-- launchApp:
-    clearState: true
-    clearKeychain: true
-    arguments:
-      EXDevMenuShowFloatingActionButton: "NO"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+          clearKeychain: true
+          arguments:
+            EXDevMenuShowFloatingActionButton: "NO"
+# On Android the dev launcher ignores a link that arrives while it starts up,
+# so clear the app, stop it, and let the link itself start it (cold). Granting
+# every runtime permission up front keeps system prompts (the dev launcher's
+# nearby devices, notifications) from covering the app.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            all: allow
+      - stopApp
 - openLink: ${DEV_URL}
 # iOS asks before a custom-scheme link opens the app.
 - runFlow:
@@ -15,6 +32,13 @@ appId: ${APP_ID}
       visible: "Open"
     commands:
       - tapOn: "Open"
+# Android's dev launcher asks for nearby devices (it looks for Metro on the
+# network) after a clean install. Not needed: the link names Metro.
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
 # The dev client shows its menu sheet on first load; close it.
 - runFlow:
     when:
@@ -27,6 +51,26 @@ appId: ${APP_ID}
     commands:
       - swipe:
           direction: DOWN
+# On Android the dev menu opens a few seconds after the app draws, so wait for
+# it, then close it (Continue on the first run, Back after that).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Runtime version.*"
+          timeout: 20000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Continue"
+          commands:
+            - tapOn: "Continue"
+      - runFlow:
+          when:
+            visible: "Runtime version.*"
+          commands:
+            - pressKey: back
 # Signed out, the app opens on Sign in (the website stays open to read).
 - extendedWaitUntil:
     visible: "Welcome to the Homer Family Cookbook"

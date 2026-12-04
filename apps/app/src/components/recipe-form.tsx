@@ -206,11 +206,11 @@ export function PendingPhotos({ assets, onChange }: { assets: ImagePicker.ImageP
     }
   };
   const choose = () => {
-    if (Platform.OS !== "ios") return void add("library");
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options: ["Take Photo or Video", "Choose from Library", "Cancel"], cancelButtonIndex: 2 },
-      (i) => (i === 0 ? void add("camera") : i === 1 ? void add("library") : undefined),
-    );
+    const options = ["Take Photo or Video", "Choose from Library", "Cancel"];
+    const run = (i: number) => (i === 0 ? void add("camera") : i === 1 ? void add("library") : undefined);
+    if (Platform.OS === "ios") return ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: 2 }, run);
+    if (Platform.OS === "web") return void add("library");
+    Alert.alert("Add a photo or video", undefined, [{ text: options[0], onPress: () => run(0) }, { text: options[1], onPress: () => run(1) }, { text: "Cancel", style: "cancel" }]);
   };
   if (!assets.length) return <AddPhoto onPress={choose} note="Photos upload when you save" />;
   return (

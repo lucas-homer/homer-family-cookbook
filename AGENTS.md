@@ -42,6 +42,15 @@ Everything runs locally on the Mac. Expo is on the free tier: don't use EAS clou
 - Test account: `claude-e2e@homerfamilycookbook.test`, MEMBER. The password lives only in the macOS Keychain (services `hfc-e2e-local` and `hfc-e2e-live`); `node scripts/e2e/test-user.mjs show local --password` prints it. `node scripts/e2e/test-user.mjs create local --reset` recreates the local one through the invite flow.
 - Default to the local site: it's a copy of the live recipes in the local D1, so flows may write (favorites, notes, timers, photos). Against live (`metro live`, `HFC_TARGET=live`), only read and sign in. Anything that writes to the live database needs Lucas's OK first.
 
+## Testing the app on Android emulators
+Same setup as the iOS Simulator, on the same Mac, with `apps/app/e2e/emu.sh` in place of `sim.sh`. JDK 17 (`brew install openjdk@17`) and the Android SDK in `~/Library/Android/sdk` are installed; `emu.sh` sets `JAVA_HOME` and `ANDROID_HOME` itself. Setup and the differences from iOS are in "Android" in `apps/app/README.md`.
+
+- Two emulators, Android 17 (API 37): **HFC Pixel** (AVD `HFC_Pixel`, Pixel 9, adb serial `emulator-5560`) and **HFC Pixel Tablet** (AVD `HFC_Pixel_Tablet`, serial `emulator-5562`). `emu.sh setup` recreates them if they're gone.
+- One-time or after a native change: `apps/app/e2e/emu.sh build` (or `pnpm --filter app android:emu`) after `pnpm --filter app android:prebuild`.
+- Each session: the site as for iOS, then `e2e/emu.sh metro` and `e2e/emu.sh open`. `emu.sh` forwards the emulators' Metro and site ports to the Mac with `adb reverse`, so `127.0.0.1` URLs work as on the Simulator. Set `HFC_METRO_PORT` / `HFC_SITE_PORT` for other ports (worktrees).
+- `e2e/emu.sh shot pixel|tablet [file]`, `e2e/emu.sh link pixel <url>`, and `e2e/emu.sh test [pixel|tablet|all] [flow.yaml]` (or `pnpm --filter app e2e:android`) with the same flows and test user as iOS. Flows branch on `platform:` where Android differs (cold start from the dev URL, permissions granted at launch, no blind iOS taps).
+- `expo run:android` points the emulator at Metro on :8081, which can be another checkout's Metro; `emu.sh build` drops that forward. If an emulator shows a stale error, check which Metro it loaded.
+
 ## Before any EAS build
 EAS credits are limited, and beta.4 shipped with a Join sheet bug that only showed when a link cold-started the app. Every app change goes through these steps, in order:
 1. **Simulators.** Run all Maestro flows on HFC iPhone and HFC iPad, and check by eye with screenshots:

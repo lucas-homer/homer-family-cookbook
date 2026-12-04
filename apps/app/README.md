@@ -1,4 +1,4 @@
-# Homer Cookbook app (iOS, iPadOS, web)
+# Homer Cookbook app (iOS, iPadOS, Android, web)
 
 Expo app for the new Homer Family Cookbook. It talks to the Worker API in the
 repo root; nothing here imports from the site or from `legacy/`.
@@ -113,6 +113,95 @@ to come from Xcode so automatic signing can make profiles: `open
 ios/HomerCookbook.xcworkspace`, pick the iPhone, press ⌘R. Then go back to
 `pnpm ios:device`. JavaScript-only changes reload in the running app without a
 rebuild. Use pnpm for everything here, never npx, npm or yarn.
+
+## Android
+
+Local builds on the Mac, no EAS credits, same as iOS. Set up once (done on
+Lucas's Mac in Dec 2026):
+
+- JDK 17: `brew install openjdk@17`. Gradle for Expo SDK 58 needs 17; the
+  plain `openjdk` formula is too new.
+- Android SDK in `~/Library/Android/sdk`, from the command-line tools
+  (`brew install --cask android-commandlinetools`), with platform 37, build
+  tools, the emulator and the `android-37.0;google_apis_playstore;arm64-v8a`
+  system image. Android Studio is optional.
+- `sdkmanager --licenses` has to be accepted by a person, once.
+
+`e2e/emu.sh` sets `JAVA_HOME` and `ANDROID_HOME` itself, so nothing needs to
+go in `~/.zshrc`. Two emulators, made by `e2e/emu.sh setup` and found by
+name:
+
+| Emulator | AVD name | Hardware |
+| --- | --- | --- |
+| HFC Pixel | `HFC_Pixel` | Pixel 9, Android 17 (API 37) |
+| HFC Pixel Tablet | `HFC_Pixel_Tablet` | Pixel Tablet, Android 17 (API 37) |
+
+### Try it on the emulator
+
+```bash
+cd ~/dev/homer-family-cookbook
+git fetch origin
+git checkout <branch>
+git pull
+pnpm install
+pnpm db:migrate:local
+pnpm dev --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Then, in a second Terminal tab:
+
+```bash
+cd ~/dev/homer-family-cookbook/apps/app
+pnpm android:prebuild
+pnpm android:emu
+e2e/emu.sh metro
+```
+
+And in a third:
+
+```bash
+cd ~/dev/homer-family-cookbook/apps/app
+e2e/emu.sh open
+```
+
+`pnpm android:emu` boots both emulators, builds the debug app and installs it
+on both. Run `pnpm android:prebuild` and `pnpm android:emu` again only when the
+native setup changed (plugins, `app.json` android/plugins, identifiers).
+JavaScript changes reload in the running app. `e2e/emu.sh metro` forwards the
+emulators' `127.0.0.1:8091` and `:5173` to the Mac (`adb reverse`), so the app
+reaches Metro and the local site like the iOS Simulator does. `e2e/emu.sh
+metro live` points it at homerfamilycookbook.com instead.
+
+### On an Android phone
+
+Turn on Developer options and USB debugging on the phone, plug it in, then:
+
+```bash
+cd ~/dev/homer-family-cookbook/apps/app
+pnpm android:prebuild
+pnpm android:device
+```
+
+### Android differences
+
+- Glass: Android has no Liquid Glass, so `Glass` draws a blur material
+  (`expo-blur`), like older iOS.
+- Tabs: `NativeTabs` is the Material bottom navigation bar, with the `md`
+  icons from `src/app/(tabs)/_layout.tsx`.
+- Timers: no Live Activities. A timer's notification uses the "Timers"
+  channel (high importance) and is scheduled as an alarm clock, which needs
+  "Alarms & reminders" (`SCHEDULE_EXACT_ALARM`). Android 14 and later leave it
+  off for new installs, so without it a timer can go off a little late while
+  the phone sleeps.
+- Action sheets (`ActionSheetIOS`) are alerts with the same choices.
+- App links: `android.intentFilters` in `app.json` send
+  `https://homerfamilycookbook.com/join/…` and `/recipe/…` to the app once
+  `/.well-known/assetlinks.json` (`src/routes/[.]well-known/assetlinks[.]json.ts`
+  at the repo root) lists the signing certificate's SHA-256. It's empty until
+  the app has a Play signing key, so on phones those links open in the
+  browser. On the emulators, `e2e/emu.sh links` approves them by hand, and
+  `e2e/emu.sh link pixel <url>` opens a link. `familycookbook://` links work
+  everywhere.
 
 ## Signing and identifiers
 

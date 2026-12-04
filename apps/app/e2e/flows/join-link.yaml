@@ -53,6 +53,23 @@ appId: ${APP_ID}
       visible: "Open"
     commands:
       - tapOn: "Open"
+# Android dev build: a cold start stops on the dev launcher's home screen
+# (auto-launch is off so the dev menu stays shut); pick this Metro there.
+- runFlow:
+    when:
+      platform: Android
+      visible: "Development Build"
+    commands:
+      - tapOn: "http://127.0.0.1:.*"
+      - extendedWaitUntil:
+          visible: "Runtime version.*"
+          timeout: 30000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Runtime version.*"
+          commands:
+            - pressKey: back
 - extendedWaitUntil:
     visible: "Join the cookbook"
     timeout: 60000

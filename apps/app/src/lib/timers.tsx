@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
 import * as React from "react";
 import { Platform } from "react-native";
 
@@ -15,6 +16,11 @@ import { askToNotify, useWebTimerAlarm } from "./web-alarm";
 // Island (see timer-activity.tsx).
 //
 // On the web, the open page chimes and notifies instead (web-alarm.web.ts).
+//
+// On Android a timer's notification goes to the "Timers" channel (high
+// importance, so it sounds and pops up) and is scheduled as an alarm clock, so
+// battery saving can't hold it back. That needs the exact alarm permission
+// (SCHEDULE_EXACT_ALARM in app.json); without it Android may deliver it a little late.
 //
 // Later: AlarmKit countdowns.
 
@@ -46,12 +52,29 @@ type TimersState = {
 const KEY = "hfc.timers";
 const native = Platform.OS !== "web";
 const Ctx = React.createContext<TimersState | null>(null);
+const CHANNEL = "timers";
 
 if (native) {
   // Show the alert and play the sound when a timer ends while the app is open, too.
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
   });
+}
+
+// Android 8+ shows a notification only through a channel. Make it before asking
+// for permission: Android 13 asks only once the app has a channel.
+let channel: Promise<unknown> | undefined;
+function timerChannel() {
+  if (Platform.OS !== "android") return Promise.resolve();
+  channel ??= Notifications.setNotificationChannelAsync(CHANNEL, {
+    name: "Timers",
+    description: "When a cooking timer ends",
+    importance: AndroidImportance.HIGH,
+    sound: "default",
+    vibrationPattern: [0, 400, 200, 400],
+    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+  }).catch(() => undefined);
+  return channel;
 }
 
 /** Seconds left on a timer at `now`. 0 once it has gone off. */
@@ -61,6 +84,7 @@ export function secondsLeft(t: Timer, now: number) {
 
 async function canNotify() {
   if (!native) return false;
+  await timerChannel();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
@@ -79,7 +103,10 @@ async function schedule(t: Timer, seconds: number) {
         interruptionLevel: "timeSensitive",
         data: { timerId: t.id, recipeId: t.recipeId },
       },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)) },
+      trigger:
+        Platform.OS === "android"
+          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + Math.max(1, Math.round(seconds)) * 1000, channelId: CHANNEL, delivery: "alarmClock" }
+          : { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)) },
     });
   } catch {
     return undefined;
