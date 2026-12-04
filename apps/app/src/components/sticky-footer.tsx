@@ -23,10 +23,11 @@ const StickyScope = React.createContext<Scope | null>(null);
 
 const native = Platform.OS !== "web";
 
-/** For the screen's scroll view: spread `scrollProps` on an Animated.ScrollView, pass `setContent` as the ref of a View that wraps all of its content, and wrap it in `<StickyScope.Provider value={scope}>`. */
+/** For the screen's scroll view: spread `scrollProps` on an Animated.ScrollView, pass `setContent` as the ref of a View that wraps all of its content and `setFrame` as the ref of a View that wraps the scroll view itself, and wrap it in `<StickyScope.Provider value={scope}>`. */
 export function useStickyFooterScope(floor: number) {
   const [scrollY] = React.useState(() => new Animated.Value(0));
   const [content, setContent] = React.useState<React.ComponentRef<typeof View> | null>(null);
+  const [frame, setFrame] = React.useState<React.ComponentRef<typeof View> | null>(null);
   const [viewport, setViewport] = React.useState(0);
   const keyboard = useKeyboardShown();
 
@@ -46,8 +47,27 @@ export function useStickyFooterScope(floor: number) {
     return () => scrollY.removeListener(id);
   }, [scrollY]);
   React.useEffect(() => {
-    if (!keyboard) scrollY.setValue(lastY.current);
-  }, [keyboard, scrollY]);
+    if (keyboard) return;
+    scrollY.setValue(lastY.current);
+    // When the keyboard goes, iOS can move the page back without a scroll event
+    // (e.g. after a drag-down dismiss), so read the real offset from where the
+    // content sits in the window, once now and once the inset animation is over.
+    const sync = () => {
+      if (!frame || !content) return;
+      frame.measureInWindow((_x, top) =>
+        content.measureInWindow((_cx, contentTop) => {
+          const y = top - contentTop;
+          if (Number.isFinite(y)) {
+            lastY.current = y;
+            scrollY.setValue(y);
+          }
+        }),
+      );
+    };
+    sync();
+    const later = setTimeout(sync, 350);
+    return () => clearTimeout(later);
+  }, [keyboard, scrollY, frame, content]);
   const reset = React.useCallback(() => {
     lastY.current = 0;
     scrollY.setValue(0);
@@ -55,7 +75,7 @@ export function useStickyFooterScope(floor: number) {
   const onLayout = React.useCallback((e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.height), []);
   const scope = React.useMemo<Scope>(() => ({ scrollY, viewport, floor, content, on: !keyboard && viewport > 0 }), [scrollY, viewport, floor, content, keyboard]);
 
-  return { scope, setContent, scrollProps: { onScroll, onLayout, scrollEventThrottle: 16 }, reset };
+  return { scope, setContent, setFrame, scrollProps: { onScroll, onLayout, scrollEventThrottle: 16 }, reset };
 }
 
 export { StickyScope };

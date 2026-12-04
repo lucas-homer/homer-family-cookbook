@@ -59,7 +59,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
   const tabError = (s: Section) => Object.keys(errors).some((k) => sectionFor(k) === s);
   const bottom = insets.bottom + 40 + bottomInset;
   // Add ingredient / Add step stay in reach above the Dictate pill when a list runs past the screen.
-  const { scope, scrollProps, setContent, reset } = useStickyFooterScope(insets.bottom + bottomInset + 8);
+  const { scope, scrollProps, setContent, setFrame, reset } = useStickyFooterScope(insets.bottom + bottomInset + 8);
   React.useEffect(() => reset(), [section, wide, reset]);
   // Off while a photo is dragged to a new place, so the page holds still.
   const [scrollLocked, setScrollLocked] = React.useState(false);
@@ -74,6 +74,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
     return (
       <PhotoDragScrollLock.Provider value={setScrollLocked}>
         <StickyScope.Provider value={scope}>
+          <View ref={setFrame} collapsable={false} className="flex-1">
           <Animated.ScrollView
             {...scrollProps}
             scrollEnabled={!scrollLocked}
@@ -96,6 +97,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
               {footer ? <View className="mt-8 items-center">{footer}</View> : null}
             </View>
           </Animated.ScrollView>
+          </View>
         </StickyScope.Provider>
       </PhotoDragScrollLock.Provider>
     );
@@ -113,6 +115,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
       </View>
       <PhotoDragScrollLock.Provider value={setScrollLocked}>
         <StickyScope.Provider value={scope}>
+          <View ref={setFrame} collapsable={false} className="flex-1">
           <Animated.ScrollView
             key={section}
             {...scrollProps}
@@ -127,6 +130,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
               {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
             </View>
           </Animated.ScrollView>
+          </View>
         </StickyScope.Provider>
       </PhotoDragScrollLock.Provider>
     </View>
