@@ -196,10 +196,9 @@ pnpm android:device
 - Tabs: `NativeTabs` is the Material bottom navigation bar, with the `md`
   icons from `src/app/(tabs)/_layout.tsx`.
 - Timers: no Live Activities. A timer's notification uses the "Timers"
-  channel (high importance) and is scheduled as an alarm clock, which needs
-  "Alarms & reminders" (`SCHEDULE_EXACT_ALARM`). Android 14 and later leave it
-  off for new installs, so without it a timer can go off a little late while
-  the phone sleeps.
+  channel (high importance). There's no exact alarm permission (Google Play
+  only allows it for alarm and calendar apps), so while the phone sleeps a
+  timer can go off a little late.
 - Action sheets (`ActionSheetIOS`) are alerts with the same choices.
 - App links: `android.intentFilters` in `app.json` send
   `https://homerfamilycookbook.com/join/…` and `/recipe/…` to the app once
@@ -209,6 +208,31 @@ pnpm android:device
   browser. On the emulators, `e2e/emu.sh links` approves them by hand, and
   `e2e/emu.sh link pixel <url>` opens a link. `familycookbook://` links work
   everywhere.
+
+## Google Play (internal testing)
+
+Android ships to family through Play's internal testing track: up to 100
+testers added by Google account, installed from Play through the testers link,
+no public listing and no 12-tester closed test. One-time setup, by hand:
+
+1. Play Console developer account, then create the app with package
+   `com.homerfamilycookbook.app`. Fill in what Play asks for before the first
+   release (privacy policy `https://homerfamilycookbook.com/privacy`, data
+   safety, content rating, app access with a test account).
+2. A Google Cloud service account with access to the app in Play Console, and
+   its JSON key uploaded on expo.dev (the project's Credentials > Android >
+   Google Service Account Key). Don't commit the key.
+3. The first build: run "App release" with platform `android` and submit off,
+   download the `.aab` from the EAS build page, and upload it to Internal
+   testing in Play Console (Google's API can't create an app's first release).
+   Add the testers' emails there and share the opt-in link.
+4. Play Console > App integrity: copy the app signing key's SHA-256 into
+   `fingerprints` in `src/routes/[.]well-known/assetlinks[.]json.ts` (repo
+   root) and deploy, so invite and recipe links open the app.
+
+After that, "App release" with platform `android` or `all` builds and submits
+on its own. Set the `APP_PLATFORMS` repo variable to `all` to build both when a
+release is published by hand.
 
 ## Signing and identifiers
 

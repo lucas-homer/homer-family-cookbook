@@ -31,11 +31,19 @@
     "preview": {
       "ios": {
         "ascAppId": "6840185203"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
       }
     },
     "production": {
       "ios": {
         "ascAppId": "6840185203"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
       }
     }
   }

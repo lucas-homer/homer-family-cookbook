@@ -18,9 +18,9 @@ import { askToNotify, useWebTimerAlarm } from "./web-alarm";
 // On the web, the open page chimes and notifies instead (web-alarm.web.ts).
 //
 // On Android a timer's notification goes to the "Timers" channel (high
-// importance, so it sounds and pops up) and is scheduled as an alarm clock, so
-// battery saving can't hold it back. That needs the exact alarm permission
-// (SCHEDULE_EXACT_ALARM in app.json); without it Android may deliver it a little late.
+// importance, so it sounds and pops up). It's an ordinary scheduled
+// notification: Google Play only allows the exact alarm permissions for alarm
+// and calendar apps, so while the phone sleeps it can go off a little late.
 //
 // Later: AlarmKit countdowns.
 
@@ -107,7 +107,7 @@ async function schedule(t: Timer, seconds: number) {
       },
       trigger:
         Platform.OS === "android"
-          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + Math.max(1, Math.round(seconds)) * 1000, channelId: CHANNEL, delivery: "alarmClock" }
+          ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + Math.max(1, Math.round(seconds)) * 1000, channelId: CHANNEL }
           : { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)) },
     });
   } catch {
