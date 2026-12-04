@@ -1,0 +1,99 @@
+import * as React from "react";
+import { Animated, Keyboard, Platform, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+
+// A list's last row ("Add ingredient", "Add step") sticks to the bottom of the
+// screen while the rest of the list runs below the fold, like CSS
+// `position: sticky; bottom: 0`, and settles back under the list once you scroll
+// to its end. One implementation for iOS and web: the row moves up with a
+// transform driven by the scroll position.
+
+type Scope = {
+  scrollY: Animated.Value;
+  /** Height of the scroll view. */
+  viewport: number;
+  /** Space at the bottom of the scroll view that something else covers (Dictate pill, home bar). */
+  floor: number;
+  /** The scroll view's content, which list positions are measured against. */
+  content: React.ComponentRef<typeof View> | null;
+  /** Off while the keyboard is up, so the row never covers the field being typed in. */
+  on: boolean;
+};
+
+const StickyScope = React.createContext<Scope | null>(null);
+
+const native = Platform.OS !== "web";
+
+/** For the screen's scroll view: spread `scrollProps` on an Animated.ScrollView, pass `setContent` as the ref of a View that wraps all of its content, and wrap it in `<StickyScope.Provider value={scope}>`. */
+export function useStickyFooterScope(floor: number) {
+  const [scrollY] = React.useState(() => new Animated.Value(0));
+  const [content, setContent] = React.useState<React.ComponentRef<typeof View> | null>(null);
+  const [viewport, setViewport] = React.useState(0);
+  const keyboard = useKeyboardShown();
+
+  const onScroll = React.useMemo(
+    () => Animated.event<NativeSyntheticEvent<NativeScrollEvent>>([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: native }),
+    [scrollY],
+  );
+  const onLayout = React.useCallback((e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.height), []);
+  const scope = React.useMemo<Scope>(() => ({ scrollY, viewport, floor, content, on: !keyboard && viewport > 0 }), [scrollY, viewport, floor, content, keyboard]);
+
+  return { scope, setContent, scrollProps: { onScroll, onLayout, scrollEventThrottle: 16 }, reset: () => scrollY.setValue(0) };
+}
+
+export { StickyScope };
+
+/** A card whose `footer` sticks to the bottom of the screen while the card runs past it. */
+export function StickyFooterCard({ children, footer, className }: { children: React.ReactNode; footer: React.ReactNode; className?: string }) {
+  const scope = React.useContext(StickyScope);
+  const card = React.useRef<React.ComponentRef<typeof View>>(null);
+  const [box, setBox] = React.useState<{ top: number; bottom: number } | null>(null);
+  const [footerHeight, setFooterHeight] = React.useState(0);
+
+  const measure = React.useCallback(() => {
+    const target = scope?.content;
+    if (!target || !card.current) return;
+    card.current.measureLayout(target, (_x, y, _w, h) =>
+      setBox((b) => (b && Math.abs(b.top - y) < 0.5 && Math.abs(b.bottom - (y + h)) < 0.5 ? b : { top: y, bottom: y + h })),
+    );
+  }, [scope?.content]);
+  // Measure again once the scroll content is known.
+  React.useEffect(measure, [measure]);
+
+  const motion = React.useMemo(() => {
+    if (!scope?.on || !box || !footerHeight) return null;
+    // How far the footer may rise: up to the top of the card, never above it.
+    const rise = box.bottom - box.top - footerHeight;
+    if (rise < 1) return null;
+    // Scroll position at which the card's bottom meets the visible bottom.
+    const settled = box.bottom - (scope.viewport - scope.floor);
+    return {
+      translateY: scope.scrollY.interpolate({ inputRange: [settled - rise, settled], outputRange: [-rise, 0], extrapolate: "clamp" }),
+      lifted: scope.scrollY.interpolate({ inputRange: [settled - 6, settled], outputRange: [1, 0], extrapolate: "clamp" }),
+    };
+  }, [scope, box, footerHeight]);
+
+  return (
+    <View ref={card} collapsable={false} onLayout={measure} className={className}>
+      {children}
+      {/* className does not apply to Animated.View, so the surfaces are inner Views. */}
+      <Animated.View onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)} style={{ zIndex: 1, transform: [{ translateY: motion?.translateY ?? 0 }] }}>
+        {/* A soft shadow above the row while it floats over the list. */}
+        <Animated.View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: motion?.lifted ?? 0 }}>
+          <View className="flex-1 bg-card" style={{ boxShadow: "0 -6px 14px rgba(0,0,0,0.12)" }} />
+        </Animated.View>
+        <View className="border-t border-border/10 bg-card">{footer}</View>
+      </Animated.View>
+    </View>
+  );
+}
+
+function useKeyboardShown() {
+  const [shown, setShown] = React.useState(false);
+  React.useEffect(() => {
+    if (!native) return;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setShown(true));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setShown(false));
+    return () => (show.remove(), hide.remove());
+  }, []);
+  return shown;
+}

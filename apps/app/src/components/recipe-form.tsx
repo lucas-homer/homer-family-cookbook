@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import type * as ImagePicker from "expo-image-picker";
 import * as React from "react";
-import { ActionSheetIOS, Alert, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { durationLabel, MAX_TIMERS_PER_STEP, MAX_TIMER_SECONDS, MIN_TIMER_SECONDS } from "@shared/recipe-steps";
-import { AddPhoto, AddRow, Icon, Photo, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField } from "@/components/ui";
+import { StickyFooterCard, StickyScope, useStickyFooterScope } from "@/components/sticky-footer";
+import { AddPhoto, AddRow, autoGrowProps, Icon, Photo, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField, useAutoGrow } from "@/components/ui";
 import { api, toTag } from "@/lib/api";
 import { pickMedia, type Source } from "@/lib/media";
 import {
@@ -58,6 +59,9 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
   const wide = width >= WIDE_FORM_MIN_WIDTH;
   const tabError = (s: Section) => Object.keys(errors).some((k) => sectionFor(k) === s);
   const bottom = insets.bottom + 40 + bottomInset;
+  // Add ingredient / Add step stay in reach above the Dictate pill when a list runs past the screen.
+  const { scope, scrollProps, setContent, reset } = useStickyFooterScope(insets.bottom + bottomInset + 8);
+  React.useEffect(() => reset(), [section, wide, reset]);
 
   const parts: Record<Section, React.ReactNode> = {
     Basics: <BasicsSection draft={draft} setDraft={setDraft} errors={errors} photos={photos} fresh={fresh} />,
@@ -67,7 +71,9 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
 
   if (wide) {
     return (
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 8, paddingBottom: bottom }}>
+      <StickyScope.Provider value={scope}>
+      <Animated.ScrollView {...scrollProps} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: bottom }}>
+        <View ref={setContent} collapsable={false} style={{ paddingTop: 8 }}>
         <View className="flex-row items-start gap-5">
           {SECTIONS.map((s) => (
             <View key={s} className="min-w-0 flex-1 gap-3">
@@ -79,7 +85,9 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
           ))}
         </View>
         {footer ? <View className="mt-8 items-center">{footer}</View> : null}
-      </ScrollView>
+        </View>
+      </Animated.ScrollView>
+      </StickyScope.Provider>
     );
   }
 
@@ -93,15 +101,20 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
           </Text>
         ) : null}
       </View>
-      <ScrollView
-        key={section}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
-      >
-        {parts[section]}
-        {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
-      </ScrollView>
+      <StickyScope.Provider value={scope}>
+        <Animated.ScrollView
+          key={section}
+          {...scrollProps}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
+        >
+          <View ref={setContent} collapsable={false}>
+            {parts[section]}
+            {footer && section === "Basics" ? <View className="mt-8 items-center">{footer}</View> : null}
+          </View>
+        </Animated.ScrollView>
+      </StickyScope.Provider>
     </View>
   );
 }
@@ -136,7 +149,8 @@ function BasicsSection({ draft, setDraft, errors, photos, fresh }: { draft: Draf
         tone={fresh.has("title") ? "heard" : "default"}
         error={errors.title}
         autoCapitalize="words"
-        returnKeyType="next"
+        returnKeyType="done"
+        wrap
       />
       <View className="gap-1">
         <TagField tags={picked} onAdd={() => setPicking(true)} onRemove={toggle} />
@@ -244,6 +258,8 @@ export function PendingPhotos({ assets, onChange }: { assets: ImagePicker.ImageP
 // ---------- Ingredients ----------
 
 function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; setDraft: SetDraft; errors: Record<string, string>; fresh: ReadonlySet<string> }) {
+  // Wide enough for "2 tablespoons" without breaking the word, where there's room.
+  const roomy = useWindowDimensions().width >= WIDE_FORM_MIN_WIDTH;
   const [focusKey, setFocusKey] = React.useState<string | null>(null);
   const update = (key: string, patch: Partial<DraftIngredient>) =>
     setDraft((d) => ({ ...d, ingredients: d.ingredients.map((i) => (i.key === key ? { ...i, ...patch } : i)) }));
@@ -282,7 +298,7 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
 
   return (
     <View className="gap-2">
-      <View className="overflow-hidden rounded-card bg-card">
+      <StickyFooterCard className="overflow-hidden rounded-card bg-card" footer={<AddRow label="Add ingredient" onPress={add} />}>
         {draft.ingredients.map((row, i) => (
           <SwipeRow
             key={row.key}
@@ -300,7 +316,7 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
                 onChangeText={(quantity) => update(row.key, { quantity })}
                 multiline
                 blurOnSubmit
-                className="w-[92px] font-sans-semibold"
+                className={cn(roomy ? "w-[116px]" : "w-[92px]", "font-sans-semibold")}
               />
               <PlainInput
                 label={`Ingredient ${i + 1}`}
@@ -326,10 +342,7 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
             </View>
           </SwipeRow>
         ))}
-        <View className="border-t border-border/10">
-          <AddRow label="Add ingredient" onPress={add} />
-        </View>
-      </View>
+      </StickyFooterCard>
       {errors.ingredients ? (
         <Text variant="footnote" className="px-1.5 text-destructive">
           {errors.ingredients}
@@ -342,18 +355,22 @@ function IngredientsSection({ draft, setDraft, errors, fresh }: { draft: Draft; 
   );
 }
 
-function PlainInput({ label, className, ...props }: React.ComponentProps<typeof TextInput> & { label: string; className?: string }) {
+/** Ingredient and step text: grows to show all of it, so the page scrolls, never the field. */
+function PlainInput({ label, className, style, ...props }: React.ComponentProps<typeof TextInput> & { label: string; className?: string }) {
   const { colors } = useTheme();
+  const ref = useAutoGrow(props.value);
   return (
     <TextInput
+      ref={ref}
+      numberOfLines={autoGrowProps.numberOfLines}
       testID={label}
       accessibilityLabel={label}
       placeholderTextColor={colors.placeholder}
       selectionColor={colors.primary}
       cursorColor={colors.primary}
       className={cn("min-h-[44px] py-2.5 font-sans text-body text-foreground", className)}
-      style={{ outlineStyle: "none" } as object}
       {...props}
+      style={[{ outlineStyle: "none" } as object, autoGrowProps.style, style]}
     />
   );
 }
@@ -399,7 +416,7 @@ function StepsSection({ draft, setDraft, errors, fresh }: { draft: Draft; setDra
 
   return (
     <View className="gap-2">
-      <View className="overflow-hidden rounded-card bg-card">
+      <StickyFooterCard className="overflow-hidden rounded-card bg-card" footer={<AddRow label="Add step" onPress={add} />}>
         {draft.steps.map((step, i) => (
           <SwipeRow
             key={step.key}
@@ -428,10 +445,7 @@ function StepsSection({ draft, setDraft, errors, fresh }: { draft: Draft; setDra
             </View>
           </SwipeRow>
         ))}
-        <View className="border-t border-border/10">
-          <AddRow label="Add step" onPress={add} />
-        </View>
-      </View>
+      </StickyFooterCard>
       {errors.instructions || errors.stepTimers ? (
         <Text variant="footnote" className="px-1.5 text-destructive">
           {errors.instructions ?? errors.stepTimers}
