@@ -77,7 +77,9 @@ export function PhotoGrid({ items, onTap, onRemove, onReorder, onAdd, adding, ma
   }, [items, order]);
 
   const cols = width ? Math.max(3, Math.floor((width + GAP) / 130)) : 3;
-  const size = width ? (width - GAP * (cols - 1)) / cols : 0;
+  // Floor it: an exact fit can round a hair over the width, and flex-wrap then
+  // puts the last tile of a row on the next one, out of step with slot().
+  const size = width ? Math.floor((width - GAP * (cols - 1)) / cols) : 0;
   const height = Math.round(size * 0.78);
   const slot = (i: number) => ({ x: (i % cols) * (size + GAP), y: Math.floor(i / cols) * (height + GAP) });
   const coverKey = shown.find((i) => i.kind === "photo")?.key;
