@@ -72,7 +72,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
   if (wide) {
     return (
       <StickyScope.Provider value={scope}>
-      <Animated.ScrollView {...scrollProps} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: bottom }}>
+      <Animated.ScrollView {...scrollProps} automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: bottom }}>
         <View ref={setContent} collapsable={false} style={{ paddingTop: 8 }}>
         <View className="flex-row items-start gap-5">
           {SECTIONS.map((s) => (
@@ -106,6 +106,7 @@ export function RecipeForm({ draft, setDraft, section, onSection, errors, photos
           key={section}
           {...scrollProps}
           automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
         >

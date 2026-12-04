@@ -34,10 +34,28 @@ export function useStickyFooterScope(floor: number) {
     () => Animated.event<NativeSyntheticEvent<NativeScrollEvent>>([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: native }),
     [scrollY],
   );
+  // With the native driver the scroll value moves off the JS thread. Keep its last
+  // value here and push it again when the footer turns back on after the keyboard
+  // hides: a freshly attached transform otherwise keeps the position from before
+  // the keyboard came up until the next scroll.
+  const lastY = React.useRef(0);
+  React.useEffect(() => {
+    const id = scrollY.addListener(({ value }) => {
+      lastY.current = value;
+    });
+    return () => scrollY.removeListener(id);
+  }, [scrollY]);
+  React.useEffect(() => {
+    if (!keyboard) scrollY.setValue(lastY.current);
+  }, [keyboard, scrollY]);
+  const reset = React.useCallback(() => {
+    lastY.current = 0;
+    scrollY.setValue(0);
+  }, [scrollY]);
   const onLayout = React.useCallback((e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.height), []);
   const scope = React.useMemo<Scope>(() => ({ scrollY, viewport, floor, content, on: !keyboard && viewport > 0 }), [scrollY, viewport, floor, content, keyboard]);
 
-  return { scope, setContent, scrollProps: { onScroll, onLayout, scrollEventThrottle: 16 }, reset: () => scrollY.setValue(0) };
+  return { scope, setContent, scrollProps: { onScroll, onLayout, scrollEventThrottle: 16 }, reset };
 }
 
 export { StickyScope };
@@ -56,8 +74,11 @@ export function StickyFooterCard({ children, footer, className }: { children: Re
       setBox((b) => (b && Math.abs(b.top - y) < 0.5 && Math.abs(b.bottom - (y + h)) < 0.5 ? b : { top: y, bottom: y + h })),
     );
   }, [scope?.content]);
-  // Measure again once the scroll content is known.
-  React.useEffect(measure, [measure]);
+  // Measure again once the scroll content is known, and when the footer turns back on (rows may have grown while typing).
+  const on = scope?.on;
+  React.useEffect(() => {
+    if (on !== false) measure();
+  }, [measure, on]);
 
   const motion = React.useMemo(() => {
     if (!scope?.on || !box || !footerHeight) return null;
@@ -92,7 +113,8 @@ function useKeyboardShown() {
   React.useEffect(() => {
     if (!native) return;
     const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setShown(true));
-    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setShown(false));
+    // Did, not will: by then the scroll view has settled where the keyboard left it.
+    const hide = Keyboard.addListener("keyboardDidHide", () => setShown(false));
     return () => (show.remove(), hide.remove());
   }, []);
   return shown;
