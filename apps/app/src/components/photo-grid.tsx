@@ -25,6 +25,8 @@ export type GridItem = {
   key: string;
   uri: string;
   kind: "photo" | "video";
+  /** A video that plays when tapped (saved ones; a new recipe's videos don't yet). */
+  playable?: boolean;
   /** Uploading or cropping: shows a spinner and can't be dragged. */
   busy?: boolean;
 };
@@ -312,7 +314,7 @@ function Thumb(props: ThumbProps) {
 
   const name = item.kind === "video" ? "Video" : "Photo";
   const actions = [
-    ...(item.kind === "photo" ? [{ name: "activate", label: "Crop" }] : [{ name: "activate", label: "Play" }]),
+    ...(item.kind === "photo" ? [{ name: "activate", label: "Crop" }] : item.playable ? [{ name: "activate", label: "Play" }] : []),
     ...(index > 0 ? [{ name: "earlier", label: "Move earlier" }] : []),
     ...(index < count - 1 ? [{ name: "later", label: "Move later" }] : []),
     { name: "remove", label: "Remove" },

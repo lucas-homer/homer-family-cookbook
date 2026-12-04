@@ -223,7 +223,7 @@ export function SavedPhotos({ recipeId, title, media }: { recipeId: string; titl
   return (
     <>
       <PhotoGrid
-        items={list.map((m) => ({ key: m.id, uri: mediaUrl(m.id), kind: m.kind, busy: busy.has(m.id) }))}
+        items={list.map((m) => ({ key: m.id, uri: mediaUrl(m.id), kind: m.kind, playable: true, busy: busy.has(m.id) }))}
         max={MAX_PHOTOS}
         adding={adding}
         onAdd={() => chooseSource((s) => void add(s))}
