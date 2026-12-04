@@ -60,6 +60,11 @@
   "scripts": {
     "start": "expo start",
     "android": "e2e/emu.sh run",
+    "android:dev": "e2e/emu.sh dev",
+    "android:boot": "e2e/emu.sh boot",
+    "android:metro": "e2e/emu.sh metro",
+    "android:open": "e2e/emu.sh open",
+    "android:stop": "e2e/emu.sh stop",
     "android:device": "e2e/emu.sh run --device",
     "android:prebuild": "expo prebuild --clean --platform android",
     "android:emu": "e2e/emu.sh build",

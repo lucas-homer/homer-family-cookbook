@@ -47,7 +47,7 @@ Same setup as the iOS Simulator, on the same Mac, with `apps/app/e2e/emu.sh` in 
 
 - Two emulators, Android 17 (API 37): **HFC Pixel** (AVD `HFC_Pixel`, Pixel 9, adb serial `emulator-5560`) and **HFC Pixel Tablet** (AVD `HFC_Pixel_Tablet`, serial `emulator-5562`). `emu.sh setup` recreates them if they're gone.
 - One-time or after a native change: `apps/app/e2e/emu.sh build` (or `pnpm --filter app android:emu`) after `pnpm --filter app android:prebuild`.
-- Each session: the site as for iOS, then `e2e/emu.sh metro` and `e2e/emu.sh open`. `emu.sh` forwards the emulators' Metro and site ports to the Mac with `adb reverse`, so `127.0.0.1` URLs work as on the Simulator. Set `HFC_METRO_PORT` / `HFC_SITE_PORT` for other ports (worktrees).
+- Each session: the site as for iOS, then `e2e/emu.sh dev` (boots both, Metro on the first free port from 8091, opens the app), or `metro` and `open` separately. `e2e/emu.sh stop` shuts the emulators down: do it when you're done. `emu.sh` forwards the emulators' Metro and site ports to the Mac with `adb reverse`, so `127.0.0.1` URLs work as on the Simulator. Set `HFC_METRO_PORT` / `HFC_SITE_PORT` to pick ports (worktrees).
 - `e2e/emu.sh shot pixel|tablet [file]`, `e2e/emu.sh link pixel <url>`, and `e2e/emu.sh test [pixel|tablet|all] [flow.yaml]` (or `pnpm --filter app e2e:android`) with the same flows and test user as iOS. Flows branch on `platform:` where Android differs (cold start from the dev URL, permissions granted at launch, no blind iOS taps).
 - `expo run:android` points the emulator at Metro on :8081, which can be another checkout's Metro; `emu.sh build` drops that forward. If an emulator shows a stale error, check which Metro it loaded.
 

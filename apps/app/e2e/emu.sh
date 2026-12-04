@@ -4,17 +4,21 @@
 #
 #   e2e/emu.sh setup                # create the two HFC emulators (AVDs) if missing
 #   e2e/emu.sh boot [pixel|tablet|all]
+#   e2e/emu.sh stop                 # shut down every running emulator
 #   e2e/emu.sh build                # local dev build (expo run:android, no EAS) and install on both
 #   e2e/emu.sh run [expo run:android args]   # expo run:android with JDK 17 and the SDK set up
-#   e2e/emu.sh metro [local|live]   # start Metro on :8091 (default local = http://127.0.0.1:5173)
-#   e2e/emu.sh open [pixel|tablet|all]       # open the dev build on Metro
+#   e2e/emu.sh dev [local|live]     # boot both, start Metro, and open the app on both (one tab)
+#   e2e/emu.sh metro [local|live]   # start Metro (default local = http://127.0.0.1:5173)
+#   e2e/emu.sh open [pixel|tablet|all]       # open the dev build on the running Metro
 #   e2e/emu.sh shot [pixel|tablet] [file.png]
 #   e2e/emu.sh links [pixel|tablet|all]      # let https invite/recipe links open the app (no assetlinks fingerprint yet)
 #   e2e/emu.sh link [pixel|tablet] <url>     # open a link (https or familycookbook://) on the emulator
 #   e2e/emu.sh test [pixel|tablet|all] [flow.yaml ...]   # Maestro, signed in as the test user
 #
-# Override with HFC_TARGET=live to sign in with the live test account, and
-# HFC_METRO_PORT / HFC_SITE_PORT to use other ports (worktrees).
+# Metro takes the first free port from 8091 (other checkouts may hold 8091)
+# and remembers it, so open/link/test find it. Override with HFC_METRO_PORT,
+# HFC_SITE_PORT for another site port, and HFC_TARGET=live to sign in with the
+# live test account.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,7 +27,18 @@ export JAVA_HOME="${HFC_JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 
-PORT="${HFC_METRO_PORT:-8091}"
+listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t >/dev/null 2>&1; }
+PORT_FILE="${TMPDIR:-/tmp}/hfc-emu-metro-port"
+free_port() { local p=8091; while listening "$p"; do p=$((p + 1)); done; echo "$p"; }
+if [[ -n "${HFC_METRO_PORT:-}" ]]; then
+  PORT="$HFC_METRO_PORT"
+elif [[ "${1:-}" == metro || "${1:-}" == dev ]]; then
+  PORT=$(free_port)
+elif [[ -f "$PORT_FILE" ]] && listening "$(cat "$PORT_FILE")"; then
+  PORT=$(cat "$PORT_FILE")
+else
+  PORT=8091
+fi
 SITE_PORT="${HFC_SITE_PORT:-5173}"
 IMAGE="system-images;android-37.0;google_apis_playstore;arm64-v8a"
 APP_ID="com.homerfamilycookbook.app"
@@ -91,7 +106,18 @@ case "$cmd" in
     # another checkout's Metro. Drop that, so only this script's ports reach the Mac.
     for n in pixel tablet; do adb -s "$(serial "$n")" reverse --remove tcp:8081 2>/dev/null || true; done
     echo "Installed $APK on both emulators" ;;
+  stop)
+    for s in $(adb devices | awk '/^emulator-/{print $1}'); do adb -s "$s" emu kill >/dev/null; done
+    echo "Emulators shut down" ;;
+  dev)
+    for n in pixel tablet; do boot "$n"; done
+    # Open the app on both once Metro answers; Metro stays in the foreground.
+    ( until curl -sf "http://127.0.0.1:$PORT/status" >/dev/null; do sleep 1; done
+      HFC_METRO_PORT="$PORT" "$0" open all ) &
+    HFC_METRO_PORT="$PORT" exec "$0" metro "$@" ;;
   metro)
+    echo "$PORT" >"$PORT_FILE"
+    echo "Metro on :$PORT"
     for s in $(adb devices | awk '/^emulator-/{print $1}'); do
       adb -s "$s" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null
       adb -s "$s" reverse "tcp:$SITE_PORT" "tcp:$SITE_PORT" >/dev/null
@@ -123,5 +149,5 @@ case "$cmd" in
       maestro --device "$(serial "$n")" test -e APP_ID="$APP_ID" -e DEV_URL="$(dev_url)" -e E2E_EMAIL="$EMAIL" -e E2E_PASSWORD="$PASSWORD" "${flows[@]}" || rc=1
     done
     exit "${rc:-0}" ;;
-  *) sed -n '2,17p' "$0"; exit 2 ;;
+  *) sed -n '2,21p' "$0"; exit 2 ;;
 esac

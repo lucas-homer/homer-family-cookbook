@@ -144,33 +144,40 @@ git fetch origin
 git checkout <branch>
 git pull
 pnpm install
-pnpm db:migrate:local
-pnpm dev --host 127.0.0.1 --port 5173 --strictPort
+pnpm dev:app
 ```
 
 Then, in a second Terminal tab:
 
 ```bash
 cd ~/dev/homer-family-cookbook/apps/app
-pnpm android:prebuild
-pnpm android:emu
-e2e/emu.sh metro
+pnpm android:dev
 ```
 
-And in a third:
+`pnpm dev:app` runs the local site on 5173. `pnpm android:dev` boots both
+emulators, starts Metro on the first free port from 8091 (other checkouts may
+hold 8091) and opens the app on both. Leave both tabs running; JavaScript
+changes reload in the app. When you're done, Ctrl-C both tabs and shut the
+emulators down:
 
 ```bash
-cd ~/dev/homer-family-cookbook/apps/app
-e2e/emu.sh open
+pnpm android:stop
 ```
 
-`pnpm android:emu` boots both emulators, builds the debug app and installs it
-on both. Run `pnpm android:prebuild` and `pnpm android:emu` again only when the
-native setup changed (plugins, `app.json` android/plugins, identifiers).
-JavaScript changes reload in the running app. `e2e/emu.sh metro` forwards the
-emulators' `127.0.0.1:8091` and `:5173` to the Mac (`adb reverse`), so the app
-reaches Metro and the local site like the iOS Simulator does. `e2e/emu.sh
-metro live` points it at homerfamilycookbook.com instead.
+The first time, and again only when the native setup changed (plugins,
+`app.json` android/plugins, identifiers), build and install the app before
+`pnpm android:dev`:
+
+```bash
+pnpm android:prebuild
+pnpm android:emu
+```
+
+Single steps, if you need them: `pnpm android:boot`, `pnpm android:metro`
+(`e2e/emu.sh metro live` for homerfamilycookbook.com) and `pnpm android:open`
+(finds the Metro that `android:metro` started). Metro forwards the
+emulators' Metro and site ports to the Mac (`adb reverse`), so the app
+reaches them on `127.0.0.1` like the iOS Simulator does.
 
 ### On an Android phone
 
