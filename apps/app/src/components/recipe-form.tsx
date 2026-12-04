@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import type * as ImagePicker from "expo-image-picker";
 import * as React from "react";
-import { ActionSheetIOS, Alert, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
+import { Modal, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { durationLabel, MAX_TIMERS_PER_STEP, MAX_TIMER_SECONDS, MIN_TIMER_SECONDS } from "@shared/recipe-steps";
-import { AddPhoto, AddRow, Icon, Photo, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField } from "@/components/ui";
+import { AddRow, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField } from "@/components/ui";
 import { api, toTag } from "@/lib/api";
-import { pickMedia, type Source } from "@/lib/media";
 import {
   newIngredient,
   newStep,
@@ -187,57 +185,6 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
         </SheetSurface>
       </View>
     </Modal>
-  );
-}
-
-// ---------- Photos (new recipes) ----------
-
-/**
- * Photos picked before the recipe exists. They upload after it's saved.
- * (Editing a recipe uses the recipe page's gallery, which uploads at once.)
- */
-export function PendingPhotos({ assets, onChange }: { assets: ImagePicker.ImagePickerAsset[]; onChange: (a: ImagePicker.ImagePickerAsset[]) => void }) {
-  const add = async (source: Source) => {
-    try {
-      const asset = await pickMedia(source);
-      if (asset) onChange([...assets, asset]);
-    } catch (e) {
-      Alert.alert("Couldn't add that", e instanceof Error ? e.message : "Something went wrong. Try again.");
-    }
-  };
-  const choose = () => {
-    if (Platform.OS !== "ios") return void add("library");
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options: ["Take Photo or Video", "Choose from Library", "Cancel"], cancelButtonIndex: 2 },
-      (i) => (i === 0 ? void add("camera") : i === 1 ? void add("library") : undefined),
-    );
-  };
-  if (!assets.length) return <AddPhoto onPress={choose} note="Photos upload when you save" />;
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} className="-mx-4 px-4">
-      {assets.map((a, i) => (
-        <View key={a.uri}>
-          <Photo source={{ uri: a.uri }} alt={`Photo ${i + 1}`} width={120} height={96} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove photo ${i + 1}`}
-            hitSlop={8}
-            onPress={() => onChange(assets.filter((x) => x !== a))}
-            className="absolute right-1.5 top-1.5 h-7 w-7 items-center justify-center rounded-full bg-black/55"
-          >
-            <Icon name="x" size={14} strokeWidth={2.6} color="#ffffff" />
-          </Pressable>
-        </View>
-      ))}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add another photo"
-        onPress={choose}
-        className="h-24 w-24 items-center justify-center rounded-card border-2 border-dashed border-border/20 active:opacity-70"
-      >
-        <Icon name="plus" size={22} color="mutedForeground" />
-      </Pressable>
-    </ScrollView>
   );
 }
 

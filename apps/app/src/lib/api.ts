@@ -195,6 +195,11 @@ export function mediaUrl(id: string) {
 }
 
 /** A list row's thumbnail: the recipe's first photo, or nothing. */
+/** The photo before any crop (itself when never cropped), for the crop screen. */
+export function originalMediaUrl(id: string) {
+  return `${mediaUrl(id)}/original`;
+}
+
 export function coverOf(r: Pick<RecipeSummary, "coverMediaId">) {
   return r.coverMediaId ? { uri: mediaUrl(r.coverMediaId) } : undefined;
 }
@@ -310,6 +315,9 @@ export const api = {
       { token },
     ),
   recentlyViewed: (token: string) => request<{ recipes: RecipeSummary[] }>("recently-viewed", { token }),
+  /** Every photo and video of the recipe, in the new order. */
+  reorderMedia: (token: string, recipeId: string, ids: string[]) =>
+    request<{ media: RecipeMedia[] }>(`recipes/${encodeURIComponent(recipeId)}/media/order`, { method: "PUT", token, body: { ids } }),
   deleteMedia: (token: string, recipeId: string, mediaId: string) =>
     request<{ id: string }>(`recipes/${encodeURIComponent(recipeId)}/media/${encodeURIComponent(mediaId)}`, { method: "DELETE", token }),
   /** Dictate: one heard phrase applied to the form (see lib/voice-draft.ts). */
