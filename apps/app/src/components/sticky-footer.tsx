@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Animated, Keyboard, Platform, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, Dimensions, Keyboard, Platform, View, type KeyboardEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 
 // A list's last row ("Add ingredient", "Add step") sticks to the bottom of the
 // screen while the rest of the list runs below the fold, like CSS
@@ -33,14 +33,11 @@ export function useStickyFooterScope(floor: number) {
   const [viewport, setViewport] = React.useState(0);
   const keyboard = useKeyboardShown();
 
-  const onScroll = React.useMemo(
-    () => Animated.event<NativeSyntheticEvent<NativeScrollEvent>>([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: native }),
-    [scrollY],
-  );
-  // With the native driver the scroll value moves off the JS thread. Keep its last
-  // value here and push it again when the footer turns back on after the keyboard
-  // hides: a freshly attached transform otherwise keeps the position from before
-  // the keyboard came up until the next scroll.
+  // JS-driven on purpose: the transform is rebuilt whenever the list, the window
+  // or the keyboard changes, and a natively driven value only reaches a new
+  // transform on the next scroll event, which left the row in the wrong place
+  // after rotating or hiding the keyboard. One translate per frame is cheap.
+  const onScroll = React.useMemo(() => Animated.event<NativeSyntheticEvent<NativeScrollEvent>>([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false }), [scrollY]);
   const lastY = React.useRef(0);
   React.useEffect(() => {
     const id = scrollY.addListener(({ value }) => {
@@ -48,34 +45,30 @@ export function useStickyFooterScope(floor: number) {
     });
     return () => scrollY.removeListener(id);
   }, [scrollY]);
+  // iOS can move the page without a scroll event (the keyboard going away, a
+  // rotation), so read the real offset from where the content sits in the window.
+  const sync = React.useCallback(() => {
+    if (!frame || !content) return;
+    frame.measureInWindow((_x, top) =>
+      content.measureInWindow((_cx, contentTop) => {
+        const y = top - contentTop;
+        if (Number.isFinite(y)) scrollY.setValue(y);
+      }),
+    );
+  }, [frame, content, scrollY]);
   React.useEffect(() => {
-    if (keyboard) return;
-    scrollY.setValue(lastY.current);
-    // When the keyboard goes, iOS can move the page back without a scroll event
-    // (e.g. after a drag-down dismiss), so read the real offset from where the
-    // content sits in the window, once now and once the inset animation is over.
-    const sync = () => {
-      if (!frame || !content) return;
-      frame.measureInWindow((_x, top) =>
-        content.measureInWindow((_cx, contentTop) => {
-          const y = top - contentTop;
-          if (Number.isFinite(y)) {
-            lastY.current = y;
-            scrollY.setValue(y);
-          }
-        }),
-      );
-    };
+    if (keyboard || !native) return;
     sync();
     const later = setTimeout(sync, 350);
     return () => clearTimeout(later);
-  }, [keyboard, scrollY, frame, content]);
+  }, [keyboard, viewport, sync]);
   const reset = React.useCallback(() => {
     lastY.current = 0;
     scrollY.setValue(0);
   }, [scrollY]);
   const onLayout = React.useCallback((e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.height), []);
   const refresh = React.useCallback(() => scrollY.setValue(lastY.current), [scrollY]);
+
   const scope = React.useMemo<Scope>(
     () => ({ scrollY, viewport, floor, content, on: !keyboard && viewport > 0, refresh }),
     [scrollY, viewport, floor, content, keyboard, refresh],
@@ -101,10 +94,16 @@ export function StickyFooterCard({ children, footer, className }: { children: Re
     );
   }, [scope?.content]);
   // Measure again once the scroll content is known, and when the footer turns back on (rows may have grown while typing).
+  // Also after the window changes size (rotation): rows rewrap over a few layout
+  // passes, so look again once they've settled.
   const on = scope?.on;
+  const viewport = scope?.viewport;
   React.useEffect(() => {
-    if (on !== false) measure();
-  }, [measure, on]);
+    if (on === false) return;
+    measure();
+    const later = setTimeout(measure, 350);
+    return () => clearTimeout(later);
+  }, [measure, on, viewport]);
 
   const motion = React.useMemo(() => {
     if (!scope) return null;
@@ -149,10 +148,16 @@ function useKeyboardShown() {
   const [shown, setShown] = React.useState(false);
   React.useEffect(() => {
     if (!native) return;
-    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setShown(true));
-    // Did, not will: by then the scroll view has settled where the keyboard left it.
-    const hide = Keyboard.addListener("keyboardDidHide", () => setShown(false));
-    return () => (show.remove(), hide.remove());
+    // Up means it covers a real part of the screen: the iPad hide-keyboard key can
+    // leave the field focused with only a thin bar (or nothing) showing, and that
+    // case doesn't always send keyboardDidHide.
+    const update = (e?: KeyboardEvent) => {
+      const end = e?.endCoordinates;
+      const covers = end ? Dimensions.get("window").height - end.screenY : 0;
+      setShown(covers > 120);
+    };
+    const subs = (["keyboardWillShow", "keyboardDidShow", "keyboardDidHide", "keyboardDidChangeFrame"] as const).map((name) => Keyboard.addListener(name, update));
+    return () => subs.forEach((sub) => sub.remove());
   }, []);
   return shown;
 }
