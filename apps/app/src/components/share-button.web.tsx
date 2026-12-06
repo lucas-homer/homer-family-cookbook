@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Button, Glass, Icon, IconButton, Text, Toast, type IconName } from "@/components/ui";
-import { recipeUrl } from "@/lib/api";
+import { recipeUrl, shareTitle } from "@/lib/api";
 import { useHasSidebar } from "@/lib/layout";
 
 // Share a recipe on the website. Phone browsers open the phone's own share
@@ -18,8 +18,10 @@ async function systemShare(title: string, url: string) {
   }
 }
 
-export function ShareButton({ id, title }: { id: string; title: string }) {
+export function ShareButton({ id, title: name, author }: { id: string; title: string; author?: string }) {
   const url = recipeUrl(id);
+  // "Snowballs by June Homer": what the share sheet, the email and the menu show.
+  const title = shareTitle(name, author);
   const computer = useHasSidebar() || !canSystemShare();
   const [open, setOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);

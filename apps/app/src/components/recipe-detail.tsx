@@ -104,7 +104,7 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
             data ? (
               <>
                 {data.viewer.canEditRecipe ? <IconButton icon="edit" label="Edit recipe" onPress={() => router.push(`/edit-recipe/${id}`)} /> : null}
-                <ShareButton id={id} title={data.recipe.title} />
+                <ShareButton id={id} title={data.recipe.title} author={authorName(data.recipe)} />
                 <IconButton
                   icon="heart"
                   label={isFavorite ? "Remove from favorites" : "Add to favorites"}

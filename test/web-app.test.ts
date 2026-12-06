@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_STORE_ID, headTags, legacyRedirect } from "~/server/web-app";
+import { APP_STORE_ID, headTags, legacyRedirect, recipeCardTitle } from "~/server/web-app";
 
 describe("old site addresses", () => {
   it("redirect to the app's", () => {
@@ -58,5 +58,12 @@ describe("link cards and the app banner", () => {
   it("keep invite tokens out of the card's address", () => {
     const tags = headTags(preview, new URL("https://x.test/join/secret"), true);
     expect(tags).toContain('<meta property="og:url" content="https://x.test/">');
+  });
+});
+
+describe("shared recipe card titles", () => {
+  it("name the author when there is one", () => {
+    expect(recipeCardTitle("Snowballs", "June Homer")).toBe("Snowballs by June Homer");
+    expect(recipeCardTitle("Snowballs", "")).toBe("Snowballs");
   });
 });

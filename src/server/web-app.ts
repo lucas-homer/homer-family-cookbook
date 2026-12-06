@@ -44,7 +44,7 @@ const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 interface Preview {
   /** The page's <title>. */
   readonly title: string;
-  /** What link cards (Messages, Slack) show as the title: the recipe's name alone. */
+  /** What link cards (Messages, Slack) show as the title: the recipe's name and its author. */
   readonly cardTitle: string;
   readonly description: string;
   readonly image: { readonly url: string; readonly width: number | null; readonly height: number | null; readonly alt: string };
@@ -56,6 +56,13 @@ export const APP_STORE_ID = "6840185203";
 
 /** The card image for pages without a photo: the app icon on the cookbook's cream. */
 const siteImage = (origin: string) => ({ url: `${origin}/og/cookbook.png`, width: 1200, height: 630, alt: SITE_NAME });
+
+/**
+ * A shared recipe's card title: its name and who added it ("Snowballs by June
+ * Homer"). Messages shows only the title and the site on its link card, so the
+ * author has to be in the title to show up there. Exported for tests.
+ */
+export const recipeCardTitle = (title: string, by: string): string => (by ? `${title} by ${by}` : title);
 
 const recipePreview = (id: string, origin: string) =>
   Effect.gen(function* () {
@@ -78,11 +85,13 @@ const recipePreview = (id: string, origin: string) =>
       FROM recipes r JOIN users u ON u.id = r.user_id WHERE r.id = ${id}`;
     const r = rows[0];
     if (!r) return null;
-    const by = [r.firstName, r.lastName].filter(Boolean).join(" ");
+    const by = [r.firstName, r.lastName].filter(Boolean).join(" ").trim();
+    const cardTitle = recipeCardTitle(r.title, by);
+    const background = r.background?.trim();
     return {
-      title: `${r.title} | ${SITE_NAME}`,
-      cardTitle: r.title,
-      description: (r.background ?? `${by}'s recipe in the ${SITE_NAME}.`).slice(0, 200),
+      title: `${cardTitle} | ${SITE_NAME}`,
+      cardTitle,
+      description: (background || (by ? `${by}'s recipe in the ${SITE_NAME}.` : `A recipe in the ${SITE_NAME}.`)).slice(0, 200),
       image: r.coverId
         ? { url: `${origin}/api/v1/media/${encodeURIComponent(r.coverId)}`, width: r.coverWidth, height: r.coverHeight, alt: r.title }
         : siteImage(origin),
