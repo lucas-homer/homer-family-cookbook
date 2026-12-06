@@ -15,6 +15,7 @@ import { suggestTagGroup } from "../categories/suggest-group";
 import { readCategories, readCategory } from "../categories/read";
 import { type AppError, Unauthenticated } from "../errors";
 import { listFavoriteCategories, listFavorites, setFavorite } from "../favorites";
+import { listSuggestions } from "../suggestions";
 import { listRecentlyViewed } from "../reads";
 import { readRecipe, searchRecipes } from "../recipes/read";
 import { readRecipeViewerData } from "../recipes/viewer-data";
@@ -44,13 +45,15 @@ export interface LibraryRecipe {
   readonly coverMediaId?: string | null;
   // Course tag names, comma separated by the query and split here.
   readonly courses: readonly string[];
+  /** When it was added, for "What's new". */
+  readonly createdAt: string;
 }
 
 // Every recipe for the Library, A to Z, with its Course tags for the subtitle.
 export const listLibrary = Effect.gen(function* () {
   const sql = yield* SqlClient;
   const rows = yield* sql<Omit<LibraryRecipe, "courses"> & { courses: string | null }>`
-    SELECT r.id, r.title, u.first_name, u.last_name, (SELECT m.id FROM recipe_media m WHERE m.recipe_id = r.id AND m.kind = 'photo' ORDER BY m.position, m.id LIMIT 1) AS cover_media_id,
+    SELECT r.id, r.title, u.first_name, u.last_name, (SELECT m.id FROM recipe_media m WHERE m.recipe_id = r.id AND m.kind = 'photo' ORDER BY m.position, m.id LIMIT 1) AS cover_media_id, r.created_at,
       (SELECT group_concat(name, char(31)) FROM (
         SELECT c.name FROM recipe_categories rc JOIN categories c ON c.id = rc.category_id
         WHERE rc.recipe_id = r.id AND c.tag_group = 'course' ORDER BY c.name COLLATE NOCASE)) AS courses
@@ -456,6 +459,16 @@ const routes: ReadonlyArray<ApiRoute> = [
         const user = yield* requireUser(request);
         const body = yield* readJson(request);
         return json(yield* setFavorite(user, { recipeId, favorite: body.favorite }));
+      }),
+  },
+  {
+    // "Suggested for you" on the Library, from favorites (or recently viewed).
+    method: "GET",
+    pattern: /^suggestions$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        return json(yield* listSuggestions(user, yield* hiddenRecipeIds(user)));
       }),
   },
   {

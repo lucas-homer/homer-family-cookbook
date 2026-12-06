@@ -27,7 +27,7 @@ import { useTheme } from "@/theme/use-theme";
 // Recipes and lists you have opened are saved on the device, so they still
 // read in a kitchen with no signal. Search results and invites are not kept.
 const CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
-const KEPT = new Set(["library", "recipe", "tags", "tag", "favorites", "recent"]);
+const KEPT = new Set(["library", "recipe", "tags", "tag", "favorites", "recent", "suggestions"]);
 const persistOptions = {
   persister: createAsyncStoragePersister({ storage: AsyncStorage, key: "hfc.cache" }),
   maxAge: CACHE_MAX_AGE,

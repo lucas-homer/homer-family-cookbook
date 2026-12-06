@@ -149,7 +149,7 @@ export function SavedPhotos({ recipeId, title, media }: { recipeId: string; titl
   }
 
   const refresh = () => {
-    for (const key of ["recipe", "library", "recent", "favorites", "tag", "search"]) void client.invalidateQueries({ queryKey: [key] });
+    for (const key of ["recipe", "library", "recent", "suggestions", "favorites", "tag", "search"]) void client.invalidateQueries({ queryKey: [key] });
   };
   const mark = (id: string, on: boolean) =>
     setBusy((b) => {

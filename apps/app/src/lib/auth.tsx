@@ -108,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Drop what was fetched as this person (favorites, recents, their view of recipes).
         client.removeQueries({ queryKey: ["favorites"] });
         client.removeQueries({ queryKey: ["recent"] });
+        client.removeQueries({ queryKey: ["suggestions"] });
         client.removeQueries({ predicate: (q) => q.queryKey[0] === "recipe" && q.queryKey[2] != null });
         if (current) await api.signOut(current).catch(() => {});
       },

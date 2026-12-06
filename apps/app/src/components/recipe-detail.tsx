@@ -61,7 +61,12 @@ export function RecipeDetail({ id, onBack }: { id: string; onBack?: () => void }
       client.setQueryData<RecipeResponse>(key, (old) => (old ? { ...old, viewer: { ...old.viewer, isFavorite: next } } : old));
     },
     onError: () => client.invalidateQueries({ queryKey: key }),
-    onSettled: () => client.invalidateQueries({ queryKey: ["favorites"] }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["favorites"] });
+      // Suggestions come from favorites. Mark them stale without refetching, so a
+      // card doesn't vanish from the Library beside this recipe (iPad) mid-tap.
+      void client.invalidateQueries({ queryKey: ["suggestions"], refetchType: "none" });
+    },
   });
 
   const data = q.data;

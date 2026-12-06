@@ -70,7 +70,7 @@ export function RecipeEditor(props: Props) {
   }, []);
 
   const refreshLists = (id: string) => {
-    for (const key of ["library", "recipe", "tag", "tags", "favorites", "recent", "search"]) void client.invalidateQueries({ queryKey: [key] });
+    for (const key of ["library", "recipe", "tag", "tags", "favorites", "recent", "suggestions", "search"]) void client.invalidateQueries({ queryKey: [key] });
     void client.invalidateQueries({ queryKey: ["recipe", id] });
   };
 

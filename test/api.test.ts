@@ -79,8 +79,8 @@ describe("API reads", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.body?.recipes).toEqual([
-      { id: "api-2", title: "apple cake", firstName: "Ben", lastName: null, coverMediaId: null, courses: ["Breads", "Desserts"] },
-      { id: "api-1", title: "Buttermilk Biscuits", firstName: "Ada", lastName: "Homer", coverMediaId: null, courses: ["Breads"] },
+      { id: "api-2", title: "apple cake", firstName: "Ben", lastName: null, coverMediaId: null, courses: ["Breads", "Desserts"], createdAt: expect.any(String) },
+      { id: "api-1", title: "Buttermilk Biscuits", firstName: "Ada", lastName: "Homer", coverMediaId: null, courses: ["Breads"], createdAt: expect.any(String) },
     ]);
   });
 
@@ -311,5 +311,14 @@ describe("API report and hide", () => {
     const token = await tokenFor("api-user");
     expect((await call("admin/reports", { token })).status).toBe(403);
     expect((await call("admin/people/api-other", { method: "DELETE", token })).status).toBe(403);
+  });
+});
+
+describe("API suggestions", () => {
+  it("suggests recipes for the signed-in person only", async () => {
+    expect((await call("suggestions")).status).toBe(401);
+    const res = await call("suggestions", { token: await tokenFor("api-user") });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ basis: expect.anything(), recipes: expect.any(Array) });
   });
 });
