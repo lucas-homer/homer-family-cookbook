@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import * as site from "~/lib/tag-names";
+import * as app from "../apps/app/src/lib/tag-names";
+
+const tags = [{ name: "Cookies & Bars" }, { name: "Casserole" }, { name: "Berries" }, { name: "Potatoes" }, { name: "Christmas" }, { name: "Pie" }];
+
+describe.each([
+  ["site", site],
+  ["app", app],
+])("tag names (%s)", (_, lib) => {
+  it("treats case, spacing, & / and, accents and plurals as the same tag", () => {
+    expect(lib.findSameTag(tags, " cookie  and bar ")?.name).toBe("Cookies & Bars");
+    expect(lib.findSameTag(tags, "COOKIES&BARS")?.name).toBe("Cookies & Bars");
+    expect(lib.findSameTag(tags, "berry")?.name).toBe("Berries");
+    expect(lib.findSameTag(tags, "Potato")?.name).toBe("Potatoes");
+    expect(lib.findSameTag(tags, "christmas")?.name).toBe("Christmas");
+    expect(lib.findSameTag(tags, "Pies")?.name).toBe("Pie");
+    expect(lib.findSameTag(tags, "Crème")).toBeUndefined();
+    expect(lib.findSameTag(tags, "Sourdough")).toBeUndefined();
+    expect(lib.findSameTag(tags, "  ")).toBeUndefined();
+  });
+
+  it("suggests close spellings but not the same tag or short words", () => {
+    expect(lib.similarTags(tags, "Casarole").map((t) => t.name)).toEqual(["Casserole"]);
+    expect(lib.similarTags(tags, "Christmass").map((t) => t.name)).toEqual(["Christmas"]);
+    expect(lib.similarTags(tags, "cookie bar")).toEqual([]); // the same tag, not a close one
+    expect(lib.similarTags(tags, "Chrismas").map((t) => t.name)).toEqual(["Christmas"]);
+    expect(lib.similarTags(tags, "Pea")).toEqual([]);
+    expect(lib.similarTags(tags, "Sourdough")).toEqual([]);
+  });
+
+  it("cleans a new name", () => {
+    expect(lib.cleanTagName("  sourdough   starter ")).toBe("Sourdough starter");
+  });
+});

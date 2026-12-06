@@ -10,6 +10,7 @@ import { sendEmail } from "../email";
 import { deleteAccount } from "../account";
 import { hiddenRecipeIds, hideAuthor, listHiddenPeople, reportRecipe, showAuthor } from "../moderation";
 import { createSession, deleteSession, validateSession } from "../auth/session";
+import { createTag } from "../categories/create";
 import { readCategories, readCategory } from "../categories/read";
 import { type AppError, Unauthenticated } from "../errors";
 import { listFavoriteCategories, listFavorites, setFavorite } from "../favorites";
@@ -381,6 +382,17 @@ const routes: ReadonlyArray<ApiRoute> = [
   { method: "GET", pattern: /^media\/([^/]+)$/, run: (request, _url, [mediaId]) => serveRecipeMedia(request, mediaId ?? "") },
   { method: "GET", pattern: /^media\/([^/]+)\/original$/, run: (request, _url, [mediaId]) => serveRecipeMedia(request, mediaId ?? "", true) },
   { method: "GET", pattern: /^tags$/, run: () => Effect.map(readCategories, (tags) => json({ tags })) },
+  {
+    // Make a tag from the recipe form, or get the existing one with the same name.
+    method: "POST",
+    pattern: /^tags$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        const result = yield* createTag(user, yield* readJson(request));
+        return json(result, result.created ? 201 : 200);
+      }),
+  },
   {
     method: "GET",
     pattern: /^tags\/([^/]+)$/,

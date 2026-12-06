@@ -72,6 +72,25 @@ export const updateCategory = (user: SessionUser, input: unknown) =>
     return { id: categoryId, name };
   });
 
+// Delete a tag no recipe uses (e.g. made on the recipe form, then the recipe
+// was cancelled). A tag in use has to be renamed or moved instead.
+export const deleteUnusedCategory = (user: SessionUser, categoryId: string) =>
+  Effect.gen(function* () {
+    yield* assertAdmin(user);
+    const sql = yield* SqlClient;
+    const rows = yield* sql<{ id: string }>`
+      DELETE FROM categories
+      WHERE id = ${categoryId} AND NOT EXISTS (SELECT 1 FROM recipe_categories WHERE category_id = ${categoryId})
+      RETURNING id`;
+    if (rows.length > 0) return { id: categoryId };
+    const [found] = yield* sql<{ count: number }>`
+      SELECT (SELECT count(*) FROM recipe_categories WHERE category_id = c.id) AS count FROM categories c WHERE c.id = ${categoryId}`;
+    if (!found) return yield* Effect.fail(new NotFound({ entity: "Category", id: categoryId }));
+    return yield* Effect.fail(
+      new InvalidInput({ fieldErrors: { form: `${found.count} ${found.count === 1 ? "recipe uses" : "recipes use"} this tag, so it can't be deleted.` } }),
+    );
+  });
+
 export const listAdminCategories = Effect.gen(function* () {
   const sql = yield* SqlClient;
   return yield* sql<{ id: string; name: string; description: string | null; tagGroup: string; recipeCount: number }>`

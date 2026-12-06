@@ -12,6 +12,17 @@ export const TAG_GROUPS = [
 
 export type TagGroup = (typeof TAG_GROUPS)[number]["id"];
 
+/** One line under each group when making a new tag: what goes there, and examples. */
+export const TAG_GROUP_HINTS: Record<TagGroup, { hint: string; examples: string }> = {
+  course: { hint: "Part of the meal. Every recipe needs one.", examples: "Breads, Mains, Soups" },
+  ingredient: { hint: "A main ingredient", examples: "Chocolate, Pumpkin" },
+  kind: { hint: "Kind of dish or how it’s made", examples: "Casserole, Slow Cooker" },
+  occasion: { hint: "Holidays and get-togethers", examples: "Christmas, Potluck" },
+  family: { hint: "Whose recipe it is", examples: "Grandma Homer" },
+  source: { hint: "Where it came from", examples: "a cookbook or website" },
+  practical: { hint: "Handy to know before cooking", examples: "Make Ahead, No-Bake" },
+};
+
 /** Every recipe needs at least one tag from this group. */
 export const REQUIRED_GROUP: TagGroup = "course";
 

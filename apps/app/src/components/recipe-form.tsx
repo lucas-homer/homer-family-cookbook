@@ -1,11 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { Modal, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { durationLabel, MAX_TIMERS_PER_STEP, MAX_TIMER_SECONDS, MIN_TIMER_SECONDS } from "@shared/recipe-steps";
 import { PhotoDragScrollLock } from "@/components/photo-grid";
-import { AddRow, autoGrowProps, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField, useAutoGrow } from "@/components/ui";
-import { api, toTag } from "@/lib/api";
+import { AddRow, autoGrowProps, Icon, SegmentedTabs, SheetSurface, SwipeRow, TagField, TagPicker, Text, TextAction, TextField, Toast, useAutoGrow } from "@/components/ui";
+import { api, ApiError, toTag, type ApiTag } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import {
   newIngredient,
   newStep,
@@ -17,7 +18,8 @@ import {
   type DraftStep,
   type Section,
 } from "@/lib/recipe-draft";
-import { hasRequiredTag, type Tag } from "@/lib/tags";
+import { cleanTagName, TAG_NAME_MAX } from "@/lib/tag-names";
+import { hasRequiredTag, TAG_GROUP_HINTS, TAG_GROUPS, tagGroupLabel, type Tag, type TagGroup } from "@/lib/tags";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/theme/use-theme";
 
@@ -184,23 +186,186 @@ function BasicsSection({ draft, setDraft, errors, photos, fresh }: { draft: Draf
 
 function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: boolean; tags: Tag[]; selected: Set<string>; onToggle: (t: Tag) => void; onDone: () => void }) {
   const { colors } = useTheme();
+  const { token } = useAuth();
+  const client = useQueryClient();
   const ids = React.useMemo(() => new Set<Tag["id"]>(tags.filter((t) => selected.has(String(t.id))).map((t) => t.id)), [tags, selected]);
   const pickedTags = tags.filter((t) => ids.has(t.id));
+  // Making a new tag: the sheet shows its name and group instead of the list.
+  const [making, setMaking] = React.useState<{ name: string; tagGroup: TagGroup | null } | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [toast, setToast] = React.useState<string | null>(null);
+  // A new key clears the search after a tag is made.
+  const [pickerKey, setPickerKey] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const close = () => {
+    setMaking(null);
+    setErrors({});
+    onDone();
+  };
+
+  const add = async () => {
+    if (!making?.tagGroup || !token) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      const { tag: made, created } = await api.createTag(token, { name: making.name, tagGroup: making.tagGroup });
+      const tag = toTag({ ...made, recipeCount: tags.find((t) => String(t.id) === made.id)?.count ?? 0 });
+      // Into the list at once, so it shows as picked before the refetch.
+      client.setQueryData<{ tags: ApiTag[] }>(["tags"], (old) =>
+        old && !old.tags.some((t) => t.id === made.id) ? { ...old, tags: [...old.tags, { ...made, recipeCount: 0 }] } : old,
+      );
+      void client.invalidateQueries({ queryKey: ["tags"] });
+      if (!selected.has(made.id)) onToggle(tag);
+      setToast(created ? `Added ${made.name} to ${tagGroupLabel(made.tagGroup)}` : `${made.name} is already a tag, so it’s picked`);
+      setMaking(null);
+      setPickerKey((k) => k + 1);
+    } catch (e) {
+      setErrors(e instanceof ApiError && Object.keys(e.fieldErrors).length ? e.fieldErrors : { form: e instanceof ApiError && e.status === 0 ? "You’re offline. Try again when you’re back online." : "Couldn’t make the tag. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onDone}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={making ? () => setMaking(null) : close}>
       <View className="flex-1" style={{ backgroundColor: colors.grouped }}>
-        <SheetSurface title="Tags" confirm={{ label: "Done", onPress: onDone }} fill>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
-            {!hasRequiredTag(pickedTags) ? (
-              <Text variant="footnote" className="mb-3">
-                Every recipe needs a Course, like Breads or Mains.
-              </Text>
-            ) : null}
-            <TagPicker tags={tags} selected={ids} onToggle={onToggle} />
-          </ScrollView>
-        </SheetSurface>
+        {making ? (
+          <SheetSurface
+            title="New tag"
+            cancel={{ label: "Back", onPress: () => setMaking(null) }}
+            confirm={{ label: busy ? "Adding…" : "Add", onPress: add, disabled: busy || !making.tagGroup || !making.name.trim() }}
+            fill
+          >
+            <NewTagForm value={making} onChange={setMaking} errors={errors} onSubmit={add} />
+          </SheetSurface>
+        ) : (
+          <SheetSurface title="Tags" confirm={{ label: "Done", onPress: close }} fill>
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 40 }}>
+              {!hasRequiredTag(pickedTags) ? (
+                <Text variant="footnote" className="mb-3">
+                  Every recipe needs a Course, like Breads or Mains.
+                </Text>
+              ) : null}
+              <TagPicker
+                key={pickerKey}
+                tags={tags}
+                selected={ids}
+                onToggle={onToggle}
+                onCreate={token ? (name) => setMaking({ name: cleanTagName(name), tagGroup: null }) : undefined}
+              />
+            </ScrollView>
+          </SheetSurface>
+        )}
+        {toast ? (
+          <View pointerEvents="none" className="absolute inset-x-0 bottom-10 items-center">
+            <Toast message={toast} />
+          </View>
+        ) : null}
       </View>
     </Modal>
+  );
+}
+
+/** The new tag's name and group. Groups are a list on iPhone and a 2-column grid in wider sheets. */
+function NewTagForm({
+  value,
+  onChange,
+  errors,
+  onSubmit,
+}: {
+  value: { name: string; tagGroup: TagGroup | null };
+  onChange: (v: { name: string; tagGroup: TagGroup | null }) => void;
+  errors: Record<string, string>;
+  onSubmit: () => void;
+}) {
+  const grid = useWindowDimensions().width >= 600;
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 40, gap: 16 }}>
+      <TextField
+        label="Name"
+        value={value.name}
+        onChangeText={(name) => onChange({ ...value, name })}
+        error={errors.name}
+        autoCapitalize="words"
+        maxLength={TAG_NAME_MAX}
+        returnKeyType="done"
+        onSubmitEditing={() => value.tagGroup && onSubmit()}
+      />
+      <View className="gap-2">
+        <Text variant="label" className={errors.tagGroup ? "text-destructive" : undefined}>
+          What kind of tag is it?
+        </Text>
+        <View accessibilityRole="radiogroup" className={grid ? "flex-row flex-wrap justify-between gap-y-2.5" : "overflow-hidden rounded-[20px] bg-card"}>
+          {TAG_GROUPS.map((g, i) => {
+            const on = value.tagGroup === g.id;
+            const { hint, examples } = TAG_GROUP_HINTS[g.id];
+            if (grid) {
+              return (
+                <Pressable
+                  key={g.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${g.label}. ${hint}. For example ${examples}`}
+                  onPress={() => onChange({ ...value, tagGroup: g.id })}
+                  className={cn("w-[49%] gap-0.5 rounded-2xl px-3.5 py-3", on ? "border-2 border-primary bg-primary/5" : "border border-border/10 bg-card")}
+                >
+                  <Text className={cn("font-semibold", on && "text-primary")}>{g.label}</Text>
+                  <Text variant="footnote" className="text-muted-foreground">
+                    {hint}
+                    {"\n"}
+                    {examples}
+                  </Text>
+                </Pressable>
+              );
+            }
+            return (
+              <Pressable
+                key={g.id}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={`${g.label}. ${hint}. For example ${examples}`}
+                onPress={() => onChange({ ...value, tagGroup: g.id })}
+                className={cn("min-h-[56px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-border/5", i < TAG_GROUPS.length - 1 && "border-b border-border/10")}
+              >
+                {on ? (
+                  <View className="h-[24px] w-[24px] items-center justify-center rounded-full bg-primary">
+                    <Icon name="check" size={14} strokeWidth={3} color="primaryForeground" />
+                  </View>
+                ) : (
+                  <View className="h-[24px] w-[24px] rounded-full border-2 border-border/25" />
+                )}
+                <View className="flex-1">
+                  <Text className={on ? "font-semibold" : undefined}>{g.label}</Text>
+                  <Text variant="footnote" className="text-muted-foreground">
+                    {hint} · {examples}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {errors.tagGroup ? (
+          <Text variant="footnote" className="text-destructive">
+            {errors.tagGroup}
+          </Text>
+        ) : null}
+      </View>
+      {errors.form ? (
+        <Text variant="footnote" className="text-destructive">
+          {errors.form}
+        </Text>
+      ) : null}
+      <Text variant="footnote" className="text-muted-foreground">
+        Everyone in the family will see this tag and can use it on their recipes.
+      </Text>
+    </ScrollView>
   );
 }
 
