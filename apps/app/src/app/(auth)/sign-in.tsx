@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import * as React from "react";
-import { Alert, Linking, Platform, ScrollView, View } from "react-native";
+import { Alert, BackHandler, Linking, Platform, ScrollView, View } from "react-native";
 import { Button, Group, ListRow, SheetSurface, Text, TextField } from "@/components/ui";
 import { api, API_URL, ApiError, authorName, inviteTokenFrom, recipeUrl } from "@/lib/api";
 import { useRecipe } from "@/components/recipe-detail";
@@ -44,6 +44,15 @@ export default function SignIn() {
   React.useEffect(() => {
     navigation.getParent()?.setOptions({ gestureEnabled: !(required && !user) });
   }, [navigation, required, user]);
+  // Android's back button would close it too: leave the app instead, as Home does.
+  React.useEffect(() => {
+    if (Platform.OS !== "android" || !required || user) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      BackHandler.exitApp();
+      return true;
+    });
+    return () => sub.remove();
+  }, [required, user]);
 
   if (user) return <AccountSheet onClose={close} />;
 

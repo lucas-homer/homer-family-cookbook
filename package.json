@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "dev:app": "pnpm db:migrate:local && vite dev --host 127.0.0.1 --port 5173 --strictPort",
     "build:web": "node scripts/web-build.mjs",
     "build": "pnpm build:web && vite build",
     "preview": "vite preview",
