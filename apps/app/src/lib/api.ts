@@ -164,6 +164,12 @@ export function authorName(r: Pick<RecipeSummary, "firstName" | "lastName">) {
   return [r.firstName, r.lastName].filter(Boolean).join(" ");
 }
 
+/** A shared recipe's title: "Snowballs by June Homer", or the name alone without an author. Matches the site's link cards (recipeCardTitle). */
+export function shareTitle(title: string, author?: string | null) {
+  const by = author?.trim();
+  return by ? `${title} by ${by}` : title;
+}
+
 type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; token?: string | null; signal?: AbortSignal };
 
 export async function request<T>(path: string, { method = "GET", body, token, signal }: Options = {}): Promise<T> {
