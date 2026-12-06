@@ -218,8 +218,8 @@ function TagSheet({
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [toast, setToast] = React.useState<string | null>(null);
-  // A new key clears the search after a tag is made.
-  const [pickerKey, setPickerKey] = React.useState(0);
+  // Kept here so going Back (or swiping the New tag step away) keeps what was typed.
+  const [query, setQuery] = React.useState("");
 
   React.useEffect(() => {
     if (!toast) return;
@@ -243,6 +243,7 @@ function TagSheet({
   const close = () => {
     setMaking(null);
     setErrors({});
+    setQuery("");
     onDone();
   };
 
@@ -261,7 +262,7 @@ function TagSheet({
       if (!selected.has(made.id)) onToggle(tag);
       setToast(created ? `Added ${made.name} to ${tagGroupLabel(made.tagGroup)}` : `${made.name} is already a tag, so it’s picked`);
       setMaking(null);
-      setPickerKey((k) => k + 1);
+      setQuery("");
     } catch (e) {
       setErrors(e instanceof ApiError && Object.keys(e.fieldErrors).length ? e.fieldErrors : { form: e instanceof ApiError && e.status === 0 ? "You’re offline. Try again when you’re back online." : "Couldn’t make the tag. Try again." });
     } finally {
@@ -290,7 +291,8 @@ function TagSheet({
                 </Text>
               ) : null}
               <TagPicker
-                key={pickerKey}
+                query={query}
+                onQueryChange={setQuery}
                 tags={tags}
                 selected={ids}
                 onToggle={onToggle}
@@ -370,7 +372,7 @@ function NewTagForm({
                   key={g.id}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${g.label}. ${hint}. For example ${examples}`}
+                  accessibilityLabel={`${g.label}${value.suggested === g.id ? ", suggested" : ""}. ${hint}. For example ${examples}`}
                   onPress={() => onChange({ ...value, tagGroup: g.id })}
                   className={cn("w-[49%] gap-0.5 rounded-2xl px-3.5 py-3", on ? "border-2 border-primary bg-primary/5" : "border border-border/10 bg-card")}
                 >
@@ -391,7 +393,7 @@ function NewTagForm({
                 key={g.id}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={`${g.label}. ${hint}. For example ${examples}`}
+                accessibilityLabel={`${g.label}${value.suggested === g.id ? ", suggested" : ""}. ${hint}. For example ${examples}`}
                 onPress={() => onChange({ ...value, tagGroup: g.id })}
                 className={cn("min-h-[56px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-border/5", i < CHOOSABLE_GROUPS.length - 1 && "border-b border-border/10")}
               >

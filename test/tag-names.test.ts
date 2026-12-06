@@ -15,6 +15,8 @@ describe.each([
     expect(lib.findSameTag(tags, "Potato")?.name).toBe("Potatoes");
     expect(lib.findSameTag(tags, "christmas")?.name).toBe("Christmas");
     expect(lib.findSameTag(tags, "Pies")?.name).toBe("Pie");
+    expect(lib.findSameTag([...tags, { name: "4th of July" }], "Fourth of July")?.name).toBe("4th of July");
+    expect(lib.findSameTag([{ name: "Three Ingredients" }], "3 ingredient")?.name).toBe("Three Ingredients");
     expect(lib.findSameTag(tags, "Crème")).toBeUndefined();
     expect(lib.findSameTag(tags, "Sourdough")).toBeUndefined();
     expect(lib.findSameTag(tags, "  ")).toBeUndefined();

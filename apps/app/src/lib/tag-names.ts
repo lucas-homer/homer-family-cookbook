@@ -5,7 +5,14 @@
 
 export const TAG_NAME_MAX = 40;
 
+// "Fourth of July" and "4th of July" are the same tag.
+const NUMBER_WORDS: Record<string, string> = {
+  first: "1st", second: "2nd", third: "3rd", fourth: "4th", fifth: "5th", sixth: "6th", seventh: "7th", eighth: "8th", ninth: "9th", tenth: "10th",
+  one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", twelve: "12",
+};
+
 function singular(word: string): string {
+  if (NUMBER_WORDS[word]) return NUMBER_WORDS[word];
   let w = word;
   if (w.length > 3 && w.endsWith("ies")) w = w.slice(0, -1); // berries -> berrie, cookies -> cookie
   else if (w.length > 3 && /(ch|sh|x|z|ss|o)es$/.test(w)) w = w.slice(0, -2); // dishes, glasses, tomatoes
@@ -15,7 +22,7 @@ function singular(word: string): string {
   return w;
 }
 
-/** The comparison key: lower case, no accents or punctuation, "&" = "and", singular words. */
+/** The comparison key: lower case, no accents or punctuation, "&" = "and", singular words, numbers as digits. */
 export function tagKey(name: string): string {
   return name
     .normalize("NFKD")

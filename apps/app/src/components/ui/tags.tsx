@@ -173,6 +173,8 @@ export function TagPicker({
   selected,
   onToggle,
   onCreate,
+  query: controlledQuery,
+  onQueryChange,
   courseLimit = 6,
 }: {
   tags: Tag[];
@@ -180,10 +182,15 @@ export function TagPicker({
   onToggle: (tag: Tag) => void;
   /** Called with the typed name when "Create" is tapped. */
   onCreate?: (name: string) => void;
+  /** The search text, when the parent keeps it (so it survives leaving the picker). */
+  query?: string;
+  onQueryChange?: (query: string) => void;
   /** Course rows shown before "All n". */
   courseLimit?: number;
 }) {
-  const [query, setQuery] = React.useState("");
+  const [ownQuery, setOwnQuery] = React.useState("");
+  const query = controlledQuery ?? ownQuery;
+  const setQuery = onQueryChange ?? setOwnQuery;
   const [allCourses, setAllCourses] = React.useState(false);
   const q = query.trim().toLowerCase();
   const name = query.trim().replace(/\s+/g, " ");
