@@ -274,6 +274,8 @@ export const adminApi = {
     request<{ id: string; name: string }>("admin/tags", { method: "POST", token, body }),
   updateTag: (token: string, id: string, body: { name: string; description: string; tagGroup: string }) =>
     request<{ id: string; name: string }>(`admin/tags/${encodeURIComponent(id)}`, { method: "PUT", token, body }),
+  /** Only tags no recipe uses. */
+  deleteTag: (token: string, id: string) => request<{ id: string }>(`admin/tags/${encodeURIComponent(id)}`, { method: "DELETE", token }),
 };
 
 export const api = {
@@ -300,6 +302,11 @@ export const api = {
   showPerson: (token: string, authorId: string) => request<unknown>(`me/hidden/${encodeURIComponent(authorId)}`, { method: "DELETE", token }),
   recipe: (id: string, token: string | null) => request<RecipeResponse>(`recipes/${encodeURIComponent(id)}`, { token }),
   tags: () => request<{ tags: (ApiTag & { recipeCount: number })[] }>("tags"),
+  /** Makes a tag, or returns the existing one with the same name (created: false). Anyone signed in. */
+  createTag: (token: string, body: { name: string; tagGroup: string | null }) =>
+    request<{ tag: ApiTag; created: boolean }>("tags", { method: "POST", token, body }),
+  /** The model's guess at a new tag's group (null: no guess), for names the word rules can't place. */
+  suggestTagGroup: (token: string, name: string) => request<{ tagGroup: string | null }>("tags/suggest-group", { method: "POST", token, body: { name } }),
   tag: (id: string, opts: { sort?: "asc" | "desc"; with?: string[]; token?: string | null } = {}) => {
     const q = new URLSearchParams();
     if (opts.sort) q.set("sort", opts.sort);

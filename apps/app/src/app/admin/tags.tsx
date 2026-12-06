@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { Pressable, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { AdminPage, Section } from "@/components/admin/admin-page";
 import { LoadError, Loading } from "@/components/screen";
 import { Button, Chip, Icon, Text, TextField } from "@/components/ui";
@@ -20,7 +20,7 @@ export default function AdminTags() {
   return (
     <AdminPage
       title="Tags"
-      intro="Every recipe needs a Course tag. Renaming or moving a tag changes it on every recipe that has it."
+      intro="Every recipe needs a Course tag. Renaming or moving a tag changes it on every recipe that has it. Anyone can make a tag from the recipe form; tags no recipe uses can be deleted here."
       right={adding ? null : <Button label="New tag" icon="plus" size="sm" onPress={() => setAdding(true)} />}
     >
       {adding ? <TagForm onDone={() => setAdding(false)} /> : null}
@@ -85,6 +85,29 @@ function TagForm({ tag, onDone }: { tag?: AdminTag; onDone: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
 
+  // Only tags no recipe uses can go (e.g. made on the recipe form, then the recipe was cancelled).
+  const remove = () =>
+    Alert.alert(`Delete ${tag!.name}?`, "No recipe uses this tag.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await adminApi.deleteTag(token!, tag!.id);
+            void client.invalidateQueries({ queryKey: ["admin", "tags"] });
+            void client.invalidateQueries({ queryKey: ["tags"] });
+            onDone();
+          } catch (e) {
+            setErrors(e instanceof ApiError && Object.keys(e.fieldErrors).length ? e.fieldErrors : { form: "Couldn't delete the tag. Try again." });
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+
   const save = async () => {
     setBusy(true);
     setErrors({});
@@ -129,6 +152,7 @@ function TagForm({ tag, onDone }: { tag?: AdminTag; onDone: () => void }) {
       <View className="flex-row gap-2">
         <Button label={tag ? "Save" : "Add tag"} size="sm" loading={busy} disabled={!fields.name.trim()} onPress={save} />
         <Button label="Cancel" size="sm" variant="secondary" onPress={onDone} />
+        {tag && tag.recipeCount === 0 ? <Button label="Delete" size="sm" variant="destructive" disabled={busy} onPress={remove} /> : null}
       </View>
     </View>
   );

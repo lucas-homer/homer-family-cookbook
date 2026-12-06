@@ -180,3 +180,44 @@ describe("password reset from a link", () => {
     expect((await call(`auth/password-reset/${token}`)).body).toEqual({ open: false });
   });
 });
+
+describe("making tags from the recipe form", () => {
+  // Kit's sign-ins are used up by the tests above (rate limit), so a second member.
+  let cook = "";
+  beforeAll(async () => {
+    const hash = bcrypt.hashSync(PASSWORD, 4);
+    await sql((s) => s`INSERT INTO users (id, email, role, first_name, password_hash) VALUES ('ad-cook', 'cook@example.test', 'MEMBER', 'Cook', ${hash})`);
+    cook = await signIn("cook@example.test");
+  });
+
+  it("lets any signed-in person make a tag, and returns the existing one for the same name", async () => {
+    expect((await call("tags", { method: "POST", body: { name: "Sourdough", tagGroup: "kind" } })).status).toBe(401);
+    const made = await call("tags", { method: "POST", token: cook, body: { name: "  sourdough ", tagGroup: "kind" } });
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ created: true, tag: { name: "Sourdough", tagGroup: "kind" } });
+    const again = await call("tags", { method: "POST", token: cook, body: { name: "SOURDOUGHS", tagGroup: "course" } });
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ created: false, tag: { id: made.body!.tag.id, name: "Sourdough", tagGroup: "kind" } });
+    const easter = await call("tags", { method: "POST", token: cook, body: { name: "easter", tagGroup: "kind" } });
+    expect(easter.body).toMatchObject({ created: false, tag: { id: "ad-occ" } });
+    const bad = await call("tags", { method: "POST", token: cook, body: { name: "x".repeat(41), tagGroup: "kind" } });
+    expect(bad.status).toBe(400);
+    expect((await call("tags", { method: "POST", token: cook, body: { name: "Nope", tagGroup: "made-up" } })).status).toBe(400);
+    // Skipping the group puts the tag in Other.
+    const skipped = await call("tags", { method: "POST", token: cook, body: { name: "Weird stuff", tagGroup: null } });
+    expect(skipped.body).toMatchObject({ created: true, tag: { name: "Weird stuff", tagGroup: "other" } });
+    const left = await call("tags", { method: "POST", token: cook, body: { name: "Odd things" } });
+    expect(left.body).toMatchObject({ created: true, tag: { tagGroup: "other" } });
+  });
+
+  it("lets admins delete only tags no recipe uses", async () => {
+    const made = await call("tags", { method: "POST", token: cook, body: { name: "Leftovers", tagGroup: "practical" } });
+    const id = made.body!.tag.id as string;
+    expect((await call(`admin/tags/${id}`, { method: "DELETE", token: cook })).status).toBe(403);
+    const used = await call("admin/tags/ad-occ", { method: "DELETE", token: admin });
+    expect(used.status).toBe(400);
+    expect(used.body!.fieldErrors.form).toMatch(/1 recipe uses this tag/);
+    expect((await call(`admin/tags/${id}`, { method: "DELETE", token: admin })).status).toBe(200);
+    expect((await call(`admin/tags/${id}`, { method: "DELETE", token: admin })).status).toBe(404);
+  });
+});

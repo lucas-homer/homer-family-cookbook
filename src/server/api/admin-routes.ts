@@ -4,7 +4,7 @@ import { createInviteFor, revokeInviteById } from "../auth/flows";
 import { sendInvites } from "../auth/invite-emails";
 import { listInvites } from "../auth/invites";
 import { requestPasswordReset } from "../auth/password-reset";
-import { createCategory, listAdminCategories, updateCategory } from "../categories-admin";
+import { createCategory, deleteUnusedCategory, listAdminCategories, updateCategory } from "../categories-admin";
 import { sendEmail } from "../email";
 import { listReports, removeMember, resolveReport } from "../moderation";
 import { type ApiRoute, json, readJson, requireUser, siteUrlFor } from "./http";
@@ -147,6 +147,15 @@ export const adminRoutes: ReadonlyArray<ApiRoute> = [
         const admin = yield* asAdmin(request);
         const body = yield* readJson(request);
         return json(yield* updateCategory(admin, { ...body, categoryId }));
+      }),
+  },
+  {
+    method: "DELETE",
+    pattern: /^admin\/tags\/([^/]+)$/,
+    run: (request, _url, [categoryId]) =>
+      Effect.gen(function* () {
+        const admin = yield* asAdmin(request);
+        return json(yield* deleteUnusedCategory(admin, categoryId ?? ""));
       }),
   },
 ];

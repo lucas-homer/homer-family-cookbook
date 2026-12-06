@@ -8,6 +8,8 @@ export const TAG_GROUPS = [
   { id: "family", label: "Family" },
   { id: "source", label: "Source" },
   { id: "practical", label: "Good to know" },
+  // New tags made on the recipe form without a group go here.
+  { id: "other", label: "Other" },
 ] as const;
 
 export type TagGroup = (typeof TAG_GROUPS)[number]["id"];
