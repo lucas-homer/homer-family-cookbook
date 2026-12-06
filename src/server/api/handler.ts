@@ -11,6 +11,7 @@ import { deleteAccount } from "../account";
 import { hiddenRecipeIds, hideAuthor, listHiddenPeople, reportRecipe, showAuthor } from "../moderation";
 import { createSession, deleteSession, validateSession } from "../auth/session";
 import { createTag } from "../categories/create";
+import { suggestTagGroup } from "../categories/suggest-group";
 import { readCategories, readCategory } from "../categories/read";
 import { type AppError, Unauthenticated } from "../errors";
 import { listFavoriteCategories, listFavorites, setFavorite } from "../favorites";
@@ -382,6 +383,22 @@ const routes: ReadonlyArray<ApiRoute> = [
   { method: "GET", pattern: /^media\/([^/]+)$/, run: (request, _url, [mediaId]) => serveRecipeMedia(request, mediaId ?? "") },
   { method: "GET", pattern: /^media\/([^/]+)\/original$/, run: (request, _url, [mediaId]) => serveRecipeMedia(request, mediaId ?? "", true) },
   { method: "GET", pattern: /^tags$/, run: () => Effect.map(readCategories, (tags) => json({ tags })) },
+  {
+    // A guess at a new tag's group, when the app's word rules have none.
+    // A model failure is just "no suggestion" (the person picks or skips).
+    method: "POST",
+    pattern: /^tags\/suggest-group$/,
+    run: (request) =>
+      Effect.gen(function* () {
+        const user = yield* requireUser(request);
+        return json(yield* suggestTagGroup(user, yield* readJson(request), askWorkersAi));
+      }).pipe(
+        Effect.catchTag("AiFailed", (error) => {
+          console.warn("Tag group suggestion failed", error.reason, error.cause);
+          return Effect.succeed(json({ tagGroup: null }));
+        }),
+      ),
+  },
   {
     // Make a tag from the recipe form, or get the existing one with the same name.
     method: "POST",

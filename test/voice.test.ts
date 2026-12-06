@@ -314,3 +314,23 @@ describe("talk it through", () => {
     expect(user!.content).toContain("Current section: ingredients");
   });
 });
+
+describe("suggesting a new tag's group", () => {
+  it("asks with the cookbook's tags as examples and keeps only a real group", async () => {
+    const { suggestTagGroup } = await import("~/server/categories/suggest-group");
+    let prompt = "";
+    const ask = (group: string): AskJson => (req) => {
+      prompt = String(req.messages[0]!.content);
+      return Effect.succeed({ group });
+    };
+    expect(await run(suggestTagGroup(alice, { name: "Brioche" }, ask("course")))).toEqual({ tagGroup: "course" });
+    expect(prompt).toContain("- course (Course): Breads");
+    expect(prompt).toContain("- occasion (Occasion): Christmas");
+    expect(prompt).not.toContain("other");
+    expect(prompt).toContain('new tag called "Brioche"');
+    expect(await run(suggestTagGroup(alice, { name: "Brioche" }, ask("none")))).toEqual({ tagGroup: null });
+    expect(await run(suggestTagGroup(alice, { name: "Brioche" }, ask("other")))).toEqual({ tagGroup: null });
+    const error = await runError(suggestTagGroup(alice, { name: " " }, ask("course")));
+    expect(error._tag).toBe("InvalidInput");
+  });
+});

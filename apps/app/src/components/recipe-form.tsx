@@ -19,7 +19,7 @@ import {
   type Section,
 } from "@/lib/recipe-draft";
 import { cleanTagName, TAG_NAME_MAX } from "@/lib/tag-names";
-import { hasRequiredTag, TAG_GROUP_HINTS, TAG_GROUPS, tagGroupLabel, type Tag, type TagGroup } from "@/lib/tags";
+import { CHOOSABLE_GROUPS, hasRequiredTag, suggestTagGroup, TAG_GROUP_HINTS, tagGroupLabel, type Tag, type TagGroup } from "@/lib/tags";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/theme/use-theme";
 
@@ -179,19 +179,42 @@ function BasicsSection({ draft, setDraft, errors, photos, fresh }: { draft: Draf
         tone={fresh.has("background") ? "heard" : "default"}
         error={errors.background}
       />
-      <TagSheet visible={picking} tags={all} selected={new Set(draft.categoryIds)} onToggle={toggle} onDone={() => setPicking(false)} />
+      <TagSheet
+        visible={picking}
+        tags={all}
+        selected={new Set(draft.categoryIds)}
+        onToggle={toggle}
+        onDone={() => setPicking(false)}
+        ingredientNames={draft.ingredients.map((i) => i.name)}
+      />
     </View>
   );
 }
 
-function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: boolean; tags: Tag[]; selected: Set<string>; onToggle: (t: Tag) => void; onDone: () => void }) {
+function TagSheet({
+  visible,
+  tags,
+  selected,
+  onToggle,
+  onDone,
+  ingredientNames,
+}: {
+  visible: boolean;
+  tags: Tag[];
+  selected: Set<string>;
+  onToggle: (t: Tag) => void;
+  onDone: () => void;
+  /** For guessing a new tag's group: an ingredient of this recipe is an Ingredient tag. */
+  ingredientNames: readonly string[];
+}) {
   const { colors } = useTheme();
   const { token } = useAuth();
   const client = useQueryClient();
   const ids = React.useMemo(() => new Set<Tag["id"]>(tags.filter((t) => selected.has(String(t.id))).map((t) => t.id)), [tags, selected]);
   const pickedTags = tags.filter((t) => ids.has(t.id));
   // Making a new tag: the sheet shows its name and group instead of the list.
-  const [making, setMaking] = React.useState<{ name: string; tagGroup: TagGroup | null } | null>(null);
+  // tagGroup starts as our guess (suggested); null = none picked, which Add treats as Skip.
+  const [making, setMaking] = React.useState<NewTag | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [toast, setToast] = React.useState<string | null>(null);
@@ -204,18 +227,31 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
     return () => clearTimeout(t);
   }, [toast]);
 
+  // The word rules had no guess: ask the model. Its answer only fills in if
+  // the person hasn't picked a group (or changed the name) meanwhile.
+  const askModel = async (name: string) => {
+    if (!token) return;
+    try {
+      const { tagGroup } = await api.suggestTagGroup(token, name);
+      const group = CHOOSABLE_GROUPS.find((g) => g.id === tagGroup)?.id;
+      if (group) setMaking((m) => (m && m.name === name && !m.tagGroup && !m.suggested ? { ...m, tagGroup: group, suggested: group } : m));
+    } catch {
+      // No suggestion; the person picks or skips.
+    }
+  };
+
   const close = () => {
     setMaking(null);
     setErrors({});
     onDone();
   };
 
-  const add = async () => {
-    if (!making?.tagGroup || !token) return;
+  const add = async (skip = false) => {
+    if (!making || !token) return;
     setBusy(true);
     setErrors({});
     try {
-      const { tag: made, created } = await api.createTag(token, { name: making.name, tagGroup: making.tagGroup });
+      const { tag: made, created } = await api.createTag(token, { name: making.name, tagGroup: skip ? null : making.tagGroup });
       const tag = toTag({ ...made, recipeCount: tags.find((t) => String(t.id) === made.id)?.count ?? 0 });
       // Into the list at once, so it shows as picked before the refetch.
       client.setQueryData<{ tags: ApiTag[] }>(["tags"], (old) =>
@@ -240,10 +276,10 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
           <SheetSurface
             title="New tag"
             cancel={{ label: "Back", onPress: () => setMaking(null) }}
-            confirm={{ label: busy ? "Adding…" : "Add", onPress: add, disabled: busy || !making.tagGroup || !making.name.trim() }}
+            confirm={{ label: busy ? "Adding…" : "Add", onPress: () => add(), disabled: busy || !making.name.trim() }}
             fill
           >
-            <NewTagForm value={making} onChange={setMaking} errors={errors} onSubmit={add} />
+            <NewTagForm value={making} onChange={setMaking} errors={errors} onSubmit={() => add()} onSkip={() => add(true)} busy={busy} />
           </SheetSurface>
         ) : (
           <SheetSurface title="Tags" confirm={{ label: "Done", onPress: close }} fill>
@@ -258,7 +294,16 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
                 tags={tags}
                 selected={ids}
                 onToggle={onToggle}
-                onCreate={token ? (name) => setMaking({ name: cleanTagName(name), tagGroup: null }) : undefined}
+                onCreate={
+                  token
+                    ? (name) => {
+                        const suggested = suggestTagGroup(name, ingredientNames);
+                        const clean = cleanTagName(name);
+                        setMaking({ name: clean, tagGroup: suggested, suggested });
+                        if (!suggested) void askModel(clean);
+                      }
+                    : undefined
+                }
               />
             </ScrollView>
           </SheetSurface>
@@ -273,17 +318,27 @@ function TagSheet({ visible, tags, selected, onToggle, onDone }: { visible: bool
   );
 }
 
-/** The new tag's name and group. Groups are a list on iPhone and a 2-column grid in wider sheets. */
+type NewTag = { name: string; tagGroup: TagGroup | null; suggested: TagGroup | null };
+
+/**
+ * The new tag's name and group. Our guess is picked to start with and marked
+ * Suggested; Skip (or Add with nothing picked) puts the tag in Other.
+ * Groups are a list on iPhone and a 2-column grid in wider sheets.
+ */
 function NewTagForm({
   value,
   onChange,
   errors,
   onSubmit,
+  onSkip,
+  busy,
 }: {
-  value: { name: string; tagGroup: TagGroup | null };
-  onChange: (v: { name: string; tagGroup: TagGroup | null }) => void;
+  value: NewTag;
+  onChange: (v: NewTag) => void;
   errors: Record<string, string>;
   onSubmit: () => void;
+  onSkip: () => void;
+  busy: boolean;
 }) {
   const grid = useWindowDimensions().width >= 600;
   return (
@@ -296,14 +351,17 @@ function NewTagForm({
         autoCapitalize="words"
         maxLength={TAG_NAME_MAX}
         returnKeyType="done"
-        onSubmitEditing={() => value.tagGroup && onSubmit()}
+        onSubmitEditing={() => value.name.trim() && onSubmit()}
       />
       <View className="gap-2">
-        <Text variant="label" className={errors.tagGroup ? "text-destructive" : undefined}>
-          What kind of tag is it?
-        </Text>
+        <View className="flex-row items-baseline justify-between">
+          <Text variant="label" className={errors.tagGroup ? "text-destructive" : undefined}>
+            What kind of tag is it?
+          </Text>
+          <TextAction label="Skip" onPress={onSkip} disabled={busy || !value.name.trim()} />
+        </View>
         <View accessibilityRole="radiogroup" className={grid ? "flex-row flex-wrap justify-between gap-y-2.5" : "overflow-hidden rounded-[20px] bg-card"}>
-          {TAG_GROUPS.map((g, i) => {
+          {CHOOSABLE_GROUPS.map((g, i) => {
             const on = value.tagGroup === g.id;
             const { hint, examples } = TAG_GROUP_HINTS[g.id];
             if (grid) {
@@ -316,7 +374,10 @@ function NewTagForm({
                   onPress={() => onChange({ ...value, tagGroup: g.id })}
                   className={cn("w-[49%] gap-0.5 rounded-2xl px-3.5 py-3", on ? "border-2 border-primary bg-primary/5" : "border border-border/10 bg-card")}
                 >
-                  <Text className={cn("font-semibold", on && "text-primary")}>{g.label}</Text>
+                  <View className="flex-row items-center gap-2">
+                    <Text className={cn("font-semibold", on && "text-primary")}>{g.label}</Text>
+                    {value.suggested === g.id ? <SuggestedBadge /> : null}
+                  </View>
                   <Text variant="footnote" className="text-muted-foreground">
                     {hint}
                     {"\n"}
@@ -332,7 +393,7 @@ function NewTagForm({
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={`${g.label}. ${hint}. For example ${examples}`}
                 onPress={() => onChange({ ...value, tagGroup: g.id })}
-                className={cn("min-h-[56px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-border/5", i < TAG_GROUPS.length - 1 && "border-b border-border/10")}
+                className={cn("min-h-[56px] flex-row items-center gap-3 px-3.5 py-2.5 active:bg-border/5", i < CHOOSABLE_GROUPS.length - 1 && "border-b border-border/10")}
               >
                 {on ? (
                   <View className="h-[24px] w-[24px] items-center justify-center rounded-full bg-primary">
@@ -342,7 +403,10 @@ function NewTagForm({
                   <View className="h-[24px] w-[24px] rounded-full border-2 border-border/25" />
                 )}
                 <View className="flex-1">
-                  <Text className={on ? "font-semibold" : undefined}>{g.label}</Text>
+                  <View className="flex-row items-center gap-2">
+                    <Text className={on ? "font-semibold" : undefined}>{g.label}</Text>
+                    {value.suggested === g.id ? <SuggestedBadge /> : null}
+                  </View>
                   <Text variant="footnote" className="text-muted-foreground">
                     {hint} · {examples}
                   </Text>
@@ -363,9 +427,19 @@ function NewTagForm({
         </Text>
       ) : null}
       <Text variant="footnote" className="text-muted-foreground">
-        Everyone in the family will see this tag and can use it on their recipes.
+        Not sure? Skip it and the tag goes in Other. Everyone in the family will see this tag and can use it on their recipes.
       </Text>
     </ScrollView>
+  );
+}
+
+function SuggestedBadge() {
+  return (
+    <View className="rounded-full bg-accent-soft px-2 py-0.5">
+      <Text variant="caption" className="font-semibold text-foreground">
+        Suggested
+      </Text>
+    </View>
   );
 }
 

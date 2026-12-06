@@ -12,12 +12,14 @@ import type { TagData } from "./read";
 
 const CreateTagInput = Schema.Struct({
   name: Text(1, TAG_NAME_MAX, "Name required"),
-  tagGroup: Schema.Literals(TAG_GROUP_IDS),
+  // Left out ("Skip" on the form): the tag goes in Other.
+  tagGroup: Schema.optional(Schema.NullOr(Schema.Literals(TAG_GROUP_IDS))),
 });
 
 export const createTag = (_user: SessionUser, input: unknown) =>
   Effect.gen(function* () {
-    const { name: raw, tagGroup } = yield* decodeInput(CreateTagInput)(input);
+    const { name: raw, tagGroup: picked } = yield* decodeInput(CreateTagInput)(input);
+    const tagGroup = picked ?? "other";
     const name = cleanTagName(raw);
     const sql = yield* SqlClient;
     const existing = yield* sql<TagData>`SELECT id, name, tag_group FROM categories`;

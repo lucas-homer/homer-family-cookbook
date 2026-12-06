@@ -203,6 +203,11 @@ describe("making tags from the recipe form", () => {
     const bad = await call("tags", { method: "POST", token: cook, body: { name: "x".repeat(41), tagGroup: "kind" } });
     expect(bad.status).toBe(400);
     expect((await call("tags", { method: "POST", token: cook, body: { name: "Nope", tagGroup: "made-up" } })).status).toBe(400);
+    // Skipping the group puts the tag in Other.
+    const skipped = await call("tags", { method: "POST", token: cook, body: { name: "Weird stuff", tagGroup: null } });
+    expect(skipped.body).toMatchObject({ created: true, tag: { name: "Weird stuff", tagGroup: "other" } });
+    const left = await call("tags", { method: "POST", token: cook, body: { name: "Odd things" } });
+    expect(left.body).toMatchObject({ created: true, tag: { tagGroup: "other" } });
   });
 
   it("lets admins delete only tags no recipe uses", async () => {

@@ -33,3 +33,29 @@ describe.each([
     expect(lib.cleanTagName("  sourdough   starter ")).toBe("Sourdough starter");
   });
 });
+
+describe("app: guessing a new tag's group", async () => {
+  const { suggestTagGroup } = await import("../apps/app/src/lib/tags");
+  it.each([
+    ["Fourth of July", "occasion"],
+    ["Mother's Day", "occasion"],
+    ["Grandma Hiller", "family"],
+    ["Aunt Jo’s", "family"],
+    ["Joy of Cooking", "source"],
+    ["Make Ahead", "practical"],
+    ["Kid's favorite", "practical"],
+    ["Gluten free", "practical"],
+    ["Breakfast", "course"],
+    ["Sourdough", "kind"],
+    ["Cookies", "course"],
+    ["Pound cake", "kind"],
+    ["Rhubarb", "ingredient"],
+    ["Brioche", null],
+  ])("%s -> %s", (name, group) => {
+    expect(suggestTagGroup(name)).toBe(group);
+  });
+  it("uses the recipe's ingredients", () => {
+    expect(suggestTagGroup("Cardamom", ["2 tsp ground cardamom", "flour"])).toBe("ingredient");
+    expect(suggestTagGroup("Cardamom", ["flour"])).toBeNull();
+  });
+});
