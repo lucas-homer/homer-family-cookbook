@@ -25,7 +25,13 @@ export function useRecipe(id: string) {
     queryFn: async () => {
       const res = await api.recipe(id, token);
       // A signed-in read is recorded server side; refresh Recently viewed.
-      if (token) void client.invalidateQueries({ queryKey: ["recent"] });
+      if (token) {
+        void client.invalidateQueries({ queryKey: ["recent"] });
+        // Suggestions leave out what you just viewed. Mark them stale without
+        // refetching (on iPad the card stays put beside the open recipe); the
+        // Library refetches them when you come back to it.
+        void client.invalidateQueries({ queryKey: ["suggestions"], refetchType: "none" });
+      }
       return res;
     },
     // Wait for the saved session so the first fetch uses the right key (and,
