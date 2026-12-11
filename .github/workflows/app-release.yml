@@ -124,6 +124,12 @@ jobs:
                 exit 1
               fi
             else
+              # App Store Connect refuses new builds of a version that already
+              # went out as a release, so betas need the next version too.
+              if echo "$tags" | grep -qx "app-v$version"; then
+                echo "::error::app-v$version was already built for the App Store, and App Store Connect won't take more builds of $version. Bump \"version\" in apps/app/app.json before a new beta."
+                exit 1
+              fi
               last=$(echo "$tags" | sed -n "s/^app-v$version-beta\.\([0-9]*\)$/\1/p" | sort -n | tail -1)
               TAG="app-v$version-beta.$(( ${last:-0} + 1 ))"
             fi
