@@ -14,10 +14,16 @@ export type RecipeSummary = {
   favorite?: boolean;
 };
 
-export type RecipeCardProps = RecipeSummary & { onPress?: () => void; photoHeight?: number };
+export type RecipeCardProps = RecipeSummary & {
+  onPress?: () => void;
+  photoHeight?: number;
+  /** "primary" colors the line under the title, for a reason ("Like Lemon Bars"). */
+  metaTone?: "muted" | "primary";
+};
 
 /** Grid card for Library and Favorites. Title in Newsreader. Without a photo, the title fills the card instead. */
-export function RecipeCard({ title, meta, photo, favorite, onPress, photoHeight = 150 }: RecipeCardProps) {
+export function RecipeCard({ title, meta, photo, favorite, onPress, photoHeight = 150, metaTone = "muted" }: RecipeCardProps) {
+  const metaClass = metaTone === "primary" ? "text-primary" : undefined;
   if (!photo) {
     return (
       <Pressable accessibilityRole="link" accessibilityLabel={title} onPress={onPress} className="active:opacity-80">
@@ -30,7 +36,7 @@ export function RecipeCard({ title, meta, photo, favorite, onPress, photoHeight 
           <Text serif className="text-[19px] font-semibold leading-[22px]" numberOfLines={4}>
             {title}
           </Text>
-          {meta ? <Text variant="caption" className="font-normal">{meta}</Text> : null}
+          {meta ? <Text variant="caption" className={cn("font-normal", metaClass)}>{meta}</Text> : null}
         </View>
       </Pressable>
     );
@@ -48,7 +54,7 @@ export function RecipeCard({ title, meta, photo, favorite, onPress, photoHeight 
       <Text serif className="text-[17px] font-semibold leading-[20px]">
         {title}
       </Text>
-      {meta ? <Text variant="caption" className="-mt-0.5 font-normal">{meta}</Text> : null}
+      {meta ? <Text variant="caption" className={cn("-mt-0.5 font-normal", metaClass)}>{meta}</Text> : null}
     </Pressable>
   );
 }

@@ -47,6 +47,16 @@ export interface RecipeMedia {
 }
 export interface LibraryRecipe extends RecipeSummary {
   courses: string[];
+  /** When it was added (for "What's new"). Missing from copies cached by older versions. */
+  createdAt?: string;
+}
+/** "Suggested for you": each recipe says which favorite (or viewed recipe) it's like. */
+export interface Suggestion extends RecipeSummary {
+  because: { id: string; title: string };
+}
+export interface Suggestions {
+  basis: "favorites" | "recent" | null;
+  recipes: Suggestion[];
 }
 export interface ApiTag {
   id: string;
@@ -322,6 +332,7 @@ export const api = {
       { token },
     ),
   recentlyViewed: (token: string) => request<{ recipes: RecipeSummary[] }>("recently-viewed", { token }),
+  suggestions: (token: string) => request<Suggestions>("suggestions", { token }),
   /** Every photo and video of the recipe, in the new order. */
   reorderMedia: (token: string, recipeId: string, ids: string[]) =>
     request<{ media: RecipeMedia[] }>(`recipes/${encodeURIComponent(recipeId)}/media/order`, { method: "PUT", token, body: { ids } }),
