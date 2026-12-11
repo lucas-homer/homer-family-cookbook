@@ -267,6 +267,33 @@ delete and reinstall the app to pick it up quickly. Associated Domains is a
 capability, so the first local build after adding it comes from Xcode, and
 the release profiles need the credentials step below again.
 
+## Over-the-air updates
+
+JavaScript and asset changes can reach installed builds without a new build,
+through EAS Update (free, no build credit, no App Store review). The "App
+update (OTA)" GitHub workflow (`.github/workflows/app-update.yml`) publishes
+them, and it runs from a phone browser too:
+
+1. On github.com, open the repository, then Actions, then "App update (OTA)".
+2. Tap "Run workflow". Under "Use workflow from", pick `main` or a PR's branch.
+3. Pick a channel: `preview` reaches TestFlight builds, `production` reaches the
+   App Store builds the family uses (only from `main`).
+4. When the run finishes, its summary links to the update on expo.dev.
+5. On the phone, open the app, wait a few seconds, close it fully, and open it
+   again. The app downloads an update on launch and uses it on the next launch.
+
+Each build gets its channel from its `eas.json` profile (`preview` or
+`production`), so test updates never reach the family. An update only reaches
+builds with the same native code: `runtimeVersion` in `app.json` is a
+fingerprint of everything native (tuned in `fingerprint.config.js`). Adding a
+package with native code, a config plugin, or a native `app.json` setting
+changes the fingerprint, and that change needs a new build from "App release".
+The workflow warns when no build on the channel matches. Builds made before
+OTA updates were added (1.2.1 and older) can't receive them.
+
+To undo a bad update, publish again from a good commit. Development builds on
+the Mac load from Metro and ignore updates.
+
 ## TestFlight
 
 Beta and release builds run on EAS from the "App release" GitHub workflow
