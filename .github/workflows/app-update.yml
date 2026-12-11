@@ -1,0 +1,123 @@
+# Publishes an over-the-air (OTA) update with EAS Update: new JavaScript and
+# assets for app builds that are already installed. No EAS build credit, and
+# no App Store or TestFlight review. Run it from the Actions tab ("App update
+# (OTA)" > Run workflow); it works from a phone browser too.
+#
+# - "Use workflow from" picks the code: main, or any branch (a PR's branch).
+# - channel:
+#     preview     -> TestFlight beta builds (only Lucas). Any branch.
+#     production  -> App Store builds (the family). main only.
+# - The app downloads the update in the background the next time it opens and
+#   switches to it the time after (close it fully and open it again).
+#
+# Updates only reach builds with the same native code. The runtime version is
+# a fingerprint of everything native (app.json "runtimeVersion" policy
+# "fingerprint", tuned in apps/app/fingerprint.config.js). If a change adds a
+# package with native code, a config plugin or a native app.json setting, the
+# fingerprint changes and that change needs a new build from "App release".
+# This workflow warns when no build on the channel has the same fingerprint,
+# because then nobody receives the update until the next build.
+#
+# To undo a bad update, publish again from a good commit (or run
+# `pnpm dlx eas-cli update:republish` from the Mac).
+name: App update (OTA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "preview = TestFlight builds, production = App Store builds (main only)"
+        type: choice
+        options: [preview, production]
+        default: preview
+      platform:
+        description: "ios, android, or all (updates are free)"
+        type: choice
+        options: [ios, android, all]
+        default: ios
+      message:
+        description: "What changed (optional; defaults to the last commit's title)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-update-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/app-check.yml
+
+  update:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: app-store
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - name: Production updates come from main only
+        if: inputs.channel == 'production' && github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo "::error::Production updates reach the family's App Store app, so they only come from main. Pick main under \"Use workflow from\", or use the preview channel."
+          exit 1
+
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Check that a build can take this update
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          case "$PLATFORM" in all) platforms="ios android" ;; *) platforms=$PLATFORM ;; esac
+          {
+            echo "### Runtime versions"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for p in $platforms; do
+            rv=$(pnpm --silent exec expo-updates runtimeversion:resolve --platform "$p" | node -p "JSON.parse(require('fs').readFileSync(0)).runtimeVersion")
+            builds=$(eas build:list --platform "$p" --channel "$CHANNEL" --runtime-version "$rv" --status finished --limit 5 --json --non-interactive 2>/dev/null || echo "[]")
+            count=$(echo "$builds" | node -p "JSON.parse(require('fs').readFileSync(0)).length")
+            if [ "$count" -gt 0 ]; then
+              latest=$(echo "$builds" | node -p "const b=JSON.parse(require('fs').readFileSync(0))[0]; b.appVersion + ' (' + b.appBuildVersion + ')'")
+              echo "- $p: \`$rv\`, matches $count finished $CHANNEL build(s), latest $latest" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::No finished $p build on the $CHANNEL channel has runtime version $rv, so no installed app will receive this update. The native code changed since the last build (or there is no build with OTA updates yet): run \"App release\" to make one."
+              echo "- $p: \`$rv\`, **no matching $CHANNEL build**: nobody receives this until the next build" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Publish the update
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PLATFORM: ${{ inputs.platform }}
+          MESSAGE: ${{ inputs.message }}
+          REF: ${{ github.ref_name }}
+        run: |
+          msg=${MESSAGE:-$(git log -1 --format=%s)}
+          eas update --channel "$CHANNEL" --environment "$CHANNEL" --platform "$PLATFORM" \
+            --message "$msg ($REF @ ${GITHUB_SHA::7})" --non-interactive --json > "$RUNNER_TEMP/update.json"
+          group=$(node -p "JSON.parse(require('fs').readFileSync('$RUNNER_TEMP/update.json'))[0].group")
+          owner=$(node -p "require('./app.json').expo.owner")
+          slug=$(node -p "require('./app.json').expo.slug")
+          {
+            echo
+            echo "### Published to $CHANNEL"
+            echo
+            echo "$msg ($REF @ ${GITHUB_SHA::7})"
+            echo
+            echo "https://expo.dev/accounts/$owner/projects/$slug/updates/$group"
+            echo
+            echo "Open the app, wait a few seconds, close it fully, and open it again."
+          } >> "$GITHUB_STEP_SUMMARY"

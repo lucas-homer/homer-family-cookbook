@@ -29,6 +29,11 @@
 #
 # Day-to-day development builds happen on your Mac with no credits:
 #   pnpm --filter app ios:device
+#
+# JavaScript-only fixes can skip a build: "App update (OTA)" (app-update.yml)
+# sends them over the air to builds on the preview or production channel.
+# Builds from this workflow carry expo-updates, with the channel named by the
+# profile in eas.json (preview or production).
 name: App release
 
 on:

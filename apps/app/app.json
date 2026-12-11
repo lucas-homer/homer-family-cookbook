@@ -114,6 +114,12 @@
     "experiments": {
       "typedRoutes": true
     },
-    "owner": "lucas.homer"
+    "owner": "lucas.homer",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b9d9e533-0848-4462-817e-2f456c804dbf"
+    }
   }
 }
