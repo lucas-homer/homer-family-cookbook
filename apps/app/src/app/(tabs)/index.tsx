@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { router, useFocusEffect } from "expo-router";
 import * as React from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { SplitView, useRecipeOpener } from "@/components/split";
@@ -41,6 +41,17 @@ export default function Library() {
     [q.data],
   );
   const suggestions = suggested.data?.recipes ?? [];
+  // Coming back to the Library (iPhone), drop suggestions you've since opened or
+  // hearted. Only on focus: on iPad the Library stays focused beside the open
+  // recipe, and its card shouldn't vanish while you read it.
+  const client = useQueryClient();
+  const userId = user?.id;
+  useFocusEffect(
+    React.useCallback(() => {
+      const key = ["suggestions", userId];
+      if (token && client.getQueryState(key)?.isInvalidated) void client.refetchQueries({ queryKey: key, exact: true });
+    }, [client, token, userId]),
+  );
   const refresh = () => {
     void q.refetch();
     if (token) {
